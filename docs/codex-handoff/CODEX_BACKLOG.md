@@ -138,3 +138,5 @@ Revert individual Codex commits; baseline tag codex-baseline-20260928 is retaine
 - Completed2026-09-30: rating initiating-account/header/filter/stale-invalidation safeguard,190suites2349tests/typespass. Durable affected-row acknowledgement and liveRLS remain unverified; ownerlesscapture migration remains pending.
 
 - Completed local2026-09-30: two onboardingJS disclosure corrections, reviewedhash/typecheck. Native app.json strings and effectiveInfo.plist/devicepresentation remain pending; no completeprivacycompliance claim.
+
+- Completedlocal2026-10-07: rawqueue drain/clearserialization,196suites2407tests/typespass. SameIDrevision/nativeack and originalcaptureownership remainblockedoncoordinatedprotocol/devicevalidation.

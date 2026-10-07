@@ -216,7 +216,21 @@ export async function resumePassiveCaptureIfOptedIn(): Promise<StartResult> {
  * natively. Call on foreground. Network is never on the path — detection and
  * local persistence must never block on connectivity.
  */
-export async function drainNativeVisits(): Promise<RawVisit[]> {
+// All in-runtime mutations of the raw JS queue share invocation order. A
+// rejected operation must not poison later recovery. This is not a transaction
+// across native/JS storage, another runtime, or captured-account ownership.
+let rawQueueWrites: Promise<unknown> = Promise.resolve();
+function withRawQueue<T>(operation: () => Promise<T>): Promise<T> {
+  const result = rawQueueWrites.then(operation);
+  rawQueueWrites = result.catch(() => undefined);
+  return result;
+}
+
+export function drainNativeVisits(): Promise<RawVisit[]> {
+  return withRawQueue(drainNativeVisitsLocked);
+}
+
+async function drainNativeVisitsLocked(): Promise<RawVisit[]> {
   if (!isVisitMonitorAvailable || !PalateVisitMonitor) return readQueuedVisits();
   const pending = PalateVisitMonitor.getPendingVisits();
   const existing = await readQueuedVisits();
@@ -249,7 +263,7 @@ export async function getQueuedVisits(): Promise<RawVisit[]> {
 }
 
 export async function clearQueuedVisits(): Promise<void> {
-  await AsyncStorage.removeItem(QUEUE_KEY);
+  await withRawQueue(() => AsyncStorage.removeItem(QUEUE_KEY));
 }
 
 export function authorizationStatus(): AuthStatus | "native-module-unavailable" {

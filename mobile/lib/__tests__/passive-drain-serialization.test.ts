@@ -1,0 +1,26 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {drainNativeVisits,clearQueuedVisits} from '../passive-capture';
+import {processPendingVisits} from '../passive-runner';
+import {PalateVisitMonitor} from '../../modules/palate-visit-monitor';
+import {resolveVenue} from '../passive-pipeline';
+jest.mock('@react-native-async-storage/async-storage',()=>{const m=new Map();return{__esModule:true,default:{getItem:jest.fn(async(k:string)=>m.get(k)??null),setItem:jest.fn(async(k:string,v:string)=>{m.set(k,v)}),removeItem:jest.fn(async(k:string)=>{m.delete(k)}),clear:async()=>m.clear()}}});
+jest.mock('../../modules/palate-visit-monitor',()=>({isVisitMonitorAvailable:true,logDetectorNote:jest.fn(),PalateVisitMonitor:{getPendingVisits:jest.fn(),clearVisits:jest.fn()}}));
+jest.mock('../flags',()=>({isFlagEnabled:async()=>true,readFlag:async()=>true}));
+jest.mock('../analytics',()=>({track:jest.fn()}));
+jest.mock('../observability',()=>({breadcrumb:jest.fn()}));
+jest.mock('../passive-pipeline',()=>({qualifyVisit:async()=>({ok:true,dwellMin:10}),recordForClustering:async()=>{},resolveVenue:jest.fn(async()=>({candidates:[{name:'Synthetic cafe'}]}))}));
+jest.mock('../passive-confirm',()=>({notifyOrInbox:async()=> 'inboxed-digest'}));
+const KEY='palate.passiveCapture.queue',native=PalateVisitMonitor!;
+const raw=(id:string)=>({id,lat:40,lng:-74,horizontalAccuracy:10,arrivalAt:1000,departureAt:601000,capturedAt:601000,source:'stop' as const});
+const defer=()=>{let resolve!:(x?:any)=>void;const promise=new Promise<any>(r=>resolve=r);return{promise,resolve}};
+const ticks=async()=>{for(let i=0;i<60;i++)await Promise.resolve()};
+let disk:any[]=[];const set=(AsyncStorage.setItem as jest.Mock).getMockImplementation();
+beforeEach(async()=>{await AsyncStorage.clear();jest.clearAllMocks();(AsyncStorage.setItem as jest.Mock).mockImplementation(set);disk=[raw('a')];(native.getPendingVisits as jest.Mock).mockImplementation(()=>disk.slice());(native.clearVisits as jest.Mock).mockImplementation((ids:string[])=>{disk=disk.filter(v=>!ids.includes(v.id))})});
+async function heldWrite(){const entered=defer(),release=defer();(AsyncStorage.setItem as jest.Mock).mockImplementationOnce(async(k,v)=>{entered.resolve();await release.promise;await set(k,v)});const first=drainNativeVisits();await entered.promise;return{first,release}}
+test('overlapping drains cannot overwrite acknowledged distinct new observation',async()=>{const {first,release}=await heldWrite();disk.push(raw('b'));const second=drainNativeVisits();await ticks();release.resolve();await Promise.all([first,second]);expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toEqual([raw('a'),raw('b')]);expect(disk).toEqual([])});
+test('queued debug clear cannot be undone by an older in-flight drain',async()=>{const {first,release}=await heldWrite();const clear=clearQueuedVisits();await ticks();release.resolve();await Promise.all([first,clear]);expect(await AsyncStorage.getItem(KEY)).toBeNull()});
+test('failed first write preserves native copy and releases next drain',async()=>{const entered=defer(),release=defer();(AsyncStorage.setItem as jest.Mock).mockImplementationOnce(async()=>{entered.resolve();await release.promise;throw Error('disk')});const first=drainNativeVisits();void first.catch(()=>{});await entered.promise;disk.push(raw('b'));const second=drainNativeVisits();await ticks();release.resolve();await expect(first).rejects.toThrow('disk');await second;expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toEqual([raw('a'),raw('b')]);expect(disk).toEqual([])});
+test('native acknowledgement is after successful persistence',async()=>{const {first,release}=await heldWrite();expect(native.clearVisits).not.toHaveBeenCalled();expect(disk).toHaveLength(1);release.resolve();await first;expect(native.clearVisits).toHaveBeenCalledWith(['a']);expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toEqual([raw('a')])});
+test('native acknowledgement failure retries without duplicating durable observation',async()=>{(native.clearVisits as jest.Mock).mockImplementationOnce(()=>{throw Error('native')});await expect(drainNativeVisits()).rejects.toThrow('native');await drainNativeVisits();expect(JSON.parse((await AsyncStorage.getItem(KEY))!)).toEqual([raw('a')]);expect(disk).toEqual([])});
+test('corrupt raw storage remains untouched and native remains recoverable',async()=>{await AsyncStorage.setItem(KEY,'{');await expect(drainNativeVisits()).rejects.toThrow();await expect(drainNativeVisits()).rejects.toThrow();expect(native.clearVisits).not.toHaveBeenCalled();expect(await AsyncStorage.getItem(KEY)).toBe('{');expect(disk).toHaveLength(1)});
+test('runner processes each preserved unique ID once and processed IDs never replay',async()=>{const {first,release}=await heldWrite();disk.push(raw('b'));const second=drainNativeVisits();await ticks();release.resolve();await Promise.all([first,second]);expect(resolveVenue).not.toHaveBeenCalled();await processPendingVisits();expect(resolveVenue).toHaveBeenCalledTimes(2);disk=[raw('a'),raw('b')];await Promise.all([drainNativeVisits(),processPendingVisits()]);expect(resolveVenue).toHaveBeenCalledTimes(2)});
