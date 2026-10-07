@@ -1,3 +1,10 @@
+> Release update, 2026-10-07: these reviewed SQL fixtures were promoted into
+> `supabase/migrations/20261007133253_enforce_provider_spending_policies.sql` and applied to Palate.
+> All new policies remain disabled. See `docs/codex-handoff/COST_RELEASE_20261007.md`.
+> Historical draft/tooling limitations below describe the September checkpoint.
+> Run `PGLITE_MODULE=/path/to/pglite node scripts/security-sql/policy/release.test.cjs`
+> from the repository root to verify the exact combined release migration locally.
+
 # Offline LLM admission regression checks
 
 These runners supersede `../test-llm-spend-guards.cjs`, whose SDK-era transport
