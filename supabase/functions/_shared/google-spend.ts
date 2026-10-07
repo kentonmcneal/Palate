@@ -138,7 +138,10 @@ export async function isGoogleBudgetSpent(nextMicros = 0): Promise<boolean> {
  * Reservations are conservative, not an invoice: failed/uncertain RPC replies
  * may consume budget twice on retry, and failed fetches retain their reservation.
  * Never refund an uncertain request, since Google may already have served it.
- * All deployed spenders must use this path for a fleet-wide guarantee.
+ * The database also enforces an operator-approved monthly gross-cost ceiling,
+ * reconciled opening usage, and a separate atmosphere permission. Its calendar
+ * is UTC admission time, not provider invoice time. All deployed spenders must
+ * use this path; other keys/projects are outside this application cap.
  */
 export async function spendGoogle(
   opts: { sku: GoogleSku; url: string; init?: RequestInit },

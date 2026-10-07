@@ -25,7 +25,7 @@ function setup(o={}){
   }
   if(u.pathname==='/rest/v1/proxy_calls') return method==='HEAD'?new Response(null,{status:200,headers:{'content-range':'*/0'}}):new Response(null,{status:201});
   if(u.pathname==='/rest/v1/restaurants'){
-   if(method==='POST')return new Response(null,{status:201});
+   if(method==='POST'){state.upserts??=[];state.upserts.push(body);return o.upsertBackend?await o.upsertBackend({body,url:u,init}):new Response(null,{status:201});}
    if(method==='PATCH'){
     state.updates.push(body);
     if(o.patchBackend)return await o.patchBackend({body,url:u,init});
@@ -52,7 +52,7 @@ function setup(o={}){
    return json({id:'msg_'+crypto.randomUUID(),model:'claude-haiku-4-5-20251001',usage:o.usage??{input_tokens:1000,output_tokens:20,cache_read_input_tokens:0,cache_creation_input_tokens:0,server_tool_use:null,output_tokens_details:null,cache_creation:null,service_tier:null,inference_geo:null},content:o.content??[{type:'text',text:o.badJSON?'bad JSON':o.empty?'':JSON.stringify({cuisine_type:o.abstain?null:'italian',confidence:{cuisine_type:o.abstain?0:.9}})}]});
  }
  function load(file){if(modules.has(file))return modules.get(file).exports;const m={exports:{}};modules.set(file,m);let source=fs.readFileSync(file,'utf8');if(file.endsWith('places-proxy/index.ts'))source+='\nexport {handleBlurb,classifyAndBuildRow};';const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
-  const req=id=>{if(id.startsWith('https://deno'))return {serve:f=>{handlers[file.includes('places-proxy')?'proxy':'backfill']=f;}};if(id.startsWith('https://esm'))return {createClient:supabase};if(id.startsWith('npm:'))throw Error('SDK bypass forbidden');if(id.includes('google-spend'))return {spendGoogle:async()=>{if(!o.syntheticGoogle)throw Error('Google forbidden');state.google=(state.google??0)+1;return json(o.syntheticGoogle);},isGoogleBudgetSpent:async()=>{if(!o.syntheticGoogle)throw Error('Google forbidden');return false;}};if(id.startsWith('.')){let f=path.resolve(path.dirname(file),id);return load(f);}throw Error('Unexpected import '+id);};
+  const req=id=>{if(id.startsWith('https://deno'))return {serve:f=>{handlers[file.includes('places-proxy')?'proxy':'backfill']=f;}};if(id.startsWith('https://esm'))return {createClient:supabase};if(id.startsWith('npm:'))throw Error('SDK bypass forbidden');if(id.includes('google-spend'))return {spendGoogle:async(opts)=>{state.googleOptions??=[];state.googleOptions.push(opts);if(o.googleDenied)return null;if(!o.syntheticGoogle)throw Error('Google forbidden');state.google=(state.google??0)+1;return json(o.syntheticGoogle);},isGoogleBudgetSpent:async()=>{if(!o.syntheticGoogle)throw Error('Google forbidden');return false;}};if(id.startsWith('.')){let f=path.resolve(path.dirname(file),id);return load(f);}throw Error('Unexpected import '+id);};
   vm.runInNewContext('(function(require,module,exports){'+code+'\n})',{URL,Request,Response,Headers,Date:o.clock||Date,setTimeout,crypto,TextEncoder,AbortSignal,console:{log(){},error(...a){state.logs.push(a.map(String).join(' '));}},Deno:{env:{get:k=>({ANTHROPIC_API_KEY:o.noKey?'':'offline-fake',CRON_SECRET:'offline-fake',SUPABASE_URL:'https://offline.invalid',SUPABASE_SERVICE_ROLE_KEY:'offline-fake'})[k]}},fetch:modelTransport})(req,m,m.exports);return m.exports;
  }
  const proxy=load(root+'/supabase/functions/places-proxy/index.ts');load(root+'/supabase/functions/classify-cuisine-backfill/index.ts');

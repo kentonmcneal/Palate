@@ -430,18 +430,17 @@ async function handleDetails(
     }
     return json({ error: "temporarily_unavailable", degraded: true }, 503);
   }
-  // Details requests the richer fields (editorialSummary, reviews) because this
-  // is the LLM-augmented path — those become inputs to the LLM classifier and
-  // the review-text miner. That mask selects Details Enterprise + Atmosphere; the
-  // search endpoints have their own, higher per-request Enterprise rates.
+  // Routine details keep hours, ratings and price (Details Enterprise,
+  // $0.020/request before monthly free allowance). Reviews and atmosphere
+  // ($0.025) are optional enrichment, never an automatic purchase on opening.
   const resp = await spendGoogle({
-    sku: "details_enterprise_atmosphere",
+    sku: "details_enterprise",
     url: `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`,
     init: {
     headers: {
       "X-Goog-Api-Key": GOOGLE_KEY,
       "X-Goog-FieldMask":
-        "id,displayName,formattedAddress,shortFormattedAddress,addressComponents,location,primaryType,types,priceLevel,rating,userRatingCount,regularOpeningHours,businessStatus,editorialSummary,reviews,goodForGroups,goodForChildren,menuForChildren,goodForWatchingSports,liveMusic,reservable,outdoorSeating,servesBreakfast,servesBrunch,servesLunch,servesDinner,servesBeer,servesWine,servesCocktails,servesVegetarianFood,servesDessert,allowsDogs,delivery,takeout,dineIn",
+        "id,displayName,formattedAddress,shortFormattedAddress,addressComponents,location,primaryType,types,priceLevel,rating,userRatingCount,regularOpeningHours,businessStatus",
     },
     },
   });
@@ -457,11 +456,14 @@ async function handleDetails(
     return json({ error: "places_failed", detail: text }, 502);
   }
   const place = await resp.json() as GooglePlace;
-  const row = await classifyAndBuildRow(place, { useLLM: true, admin });
-  await admin.from("restaurants").upsert(row, { onConflict: "google_place_id" });
+  const row = await classifyAndBuildRow(place, { useLLM: false, admin });
+  // Return the stored row: the enrichment-preservation trigger keeps known
+  // cuisine/vibe/review data when this cheaper payload omits it.
+  const saved = await admin.from("restaurants")
+    .upsert(row, { onConflict: "google_place_id" }).select("*").maybeSingle();
   await recordUsage(admin, "details", "google");
   await countUserCall(admin, userId, "details");
-  return json({ place: row });
+  return json({ place: saved.data ?? row, cache_write_confirmed: !saved.error && !!saved.data });
 }
 
 async function handleSearch(
@@ -640,7 +642,7 @@ async function handleBlurb(
 // deterministic classifier was uncertain. The LLM only runs when we have
 // an API key, are explicitly asked to (`useLLM`), and rule confidence is
 // below threshold — bulk endpoints (nearby/search) skip it to keep costs
-// predictable; only `details` opts in.
+// predictable. Routine details also skip it; enrichment needs separate approval.
 async function classifyAndBuildRow(
   place: GooglePlace,
   opts: { useLLM: boolean; admin?: ReturnType<typeof createClient> },
