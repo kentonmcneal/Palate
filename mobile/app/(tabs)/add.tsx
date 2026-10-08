@@ -230,7 +230,7 @@ function AddSession({ account }: { account: AccountWriteSession }) {
         {!suggesting && !loading && query.trim().length >= 2 && showing.length === 0 && (
           <Text style={type.small}>
             {degraded
-              ? "Wider search is resting until tomorrow. You can still add it by name from Search later."
+              ? "Wider search is unavailable right now. Try another name to search our existing places."
               : "Nothing by that name in our list yet. Tap Search to look it up."}
           </Text>
         )}

@@ -23,3 +23,9 @@ COMMITTED with this report: a Save action belongs to its restaurant route and fo
 Verification: four new mounted regressions reproduced the duplicate-write/stale-response bugs before implementation. All17 restaurant loading/save cases and TypeScript pass after the final change. Tests use mocked transports, no paid calls. Full mobile suite was not repeated for this scoped follow-up; earlier full-suite evidence belongs to the prior checkpoint. No deployment/device verification.
 
 Limits: this is route/focus ownership, not an account-transition subscription or server-side authorization change. Visit logging, cuisine corrections and administrative removal callbacks remain separate candidates. A completion that arrives after leaving the screen no longer emits screen-local celebration/analytics; the original wishlist write may still succeed and is read on return.
+
+## Continued work: free local search fallback
+
+COMMITTED with this report: the empty degraded-search explanation no longer promises service will return tomorrow. Disabled/monthly policies do not justify that promise. The replacement explains current unavailability and directs the learner to search existing places by another name. No search, cache, retention or spending-policy logic changed.
+
+Verification: actual mounted Add screen with real suggestion debounce and mocked service boundaries preserves local suggestions after both a wider-search exception and an empty degraded response. Each remains usable for manual visit logging without a second wider-search call. Added regression for the unverified tomorrow promise failed before the copy fix. Four focused suites/79 tests and TypeScript pass. Existing query-edit reset test updated to the new text. No paid calls, deployment or device proof. This closes the narrow local-fallback investigation for Add; availability/coverage of production cached data remains unverified.

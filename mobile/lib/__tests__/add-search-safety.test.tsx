@@ -107,7 +107,7 @@ test("typing uses real debounced free suggestions and wider search remains expli
  await mount();local.mockResolvedValue([row("local cafe")]);await enter("cafe");await act(async()=>jest.advanceTimersByTime(180));await flush();expect(local).toHaveBeenCalledWith("cafe",{lat:1,lng:2},8);expect(paid).not.toHaveBeenCalled();expect(text()).toContain("local cafe address");expect(button().props.title).toBe("Search everywhere");await submit();expect(paid).toHaveBeenCalledTimes(1);
 });
 test("query edit clears degraded explanation",async()=>{
- await mount();await enter("coffee");paid.mockResolvedValueOnce({places:[],degraded:true});await submit();await act(async()=>jest.advanceTimersByTime(180));await flush();expect(text()).toContain("Wider search is resting");await enter("tea");await act(async()=>jest.advanceTimersByTime(180));await flush();expect(text()).not.toContain("Wider search is resting");
+ await mount();await enter("coffee");paid.mockResolvedValueOnce({places:[],degraded:true});await submit();await act(async()=>jest.advanceTimersByTime(180));await flush();expect(text()).toContain("Wider search is unavailable right now");await enter("tea");await act(async()=>jest.advanceTimersByTime(180));await flush();expect(text()).not.toContain("Wider search is unavailable right now");
 });
 test("blank submit never requests location or paid search",async()=>{await mount();await enter("   ");await submit();expect(location).not.toHaveBeenCalled();expect(paid).not.toHaveBeenCalled();});
 test("StrictMode does not auto-submit and repeated explicit submit costs one attempt",async()=>{await mount(true);await enter("coffee");const d=deferred();location.mockReturnValueOnce(d.promise);await act(async()=>{void button().props.onPress();void field().props.onSubmitEditing();});await resolve(d,{lat:1,lng:2});expect(paid).toHaveBeenCalledTimes(1);});
@@ -136,4 +136,17 @@ test("null thrown search error uses fallback",async()=>{
 });
 test("save failure releases existing synchronous save guard for retry",async()=>{
  await mount();await enter("coffee");await submit();save.mockRejectedValueOnce({message:""});await act(async()=>{void tree.root.findByType("Pressable").props.onPress();});expect(Alert.alert).toHaveBeenCalledWith("Couldn't save","Try again");await act(async()=>{void tree.root.findByType("Pressable").props.onPress();});expect(save).toHaveBeenCalledTimes(2);
+});
+
+
+test.each(["failed","degraded"])("local suggestions remain addable after %s wider search without another search",async mode=>{
+ await mount();local.mockResolvedValue([row("local cafe")]);await enter("cafe");await act(async()=>jest.advanceTimersByTime(180));await flush();
+ if(mode==="failed")paid.mockRejectedValueOnce(Error("offline"));else paid.mockResolvedValueOnce({places:[],degraded:true});
+ await submit();expect(text()).toContain("local cafe address");expect(paid).toHaveBeenCalledTimes(1);
+ await act(async()=>{void tree.root.findByType("Pressable").props.onPress();});
+ expect(save).toHaveBeenCalledWith({googlePlaceId:"local cafe",source:"manual"});expect(paid).toHaveBeenCalledTimes(1);
+});
+test("unavailable wider search never promises an unverified reset tomorrow",async()=>{
+ await mount();await enter("missing");await act(async()=>jest.advanceTimersByTime(180));await flush();paid.mockResolvedValueOnce({places:[],degraded:true});await submit();
+ expect(text()).toContain("Wider search is unavailable right now");expect(text()).not.toContain("tomorrow");expect(paid).toHaveBeenCalledTimes(1);
 });

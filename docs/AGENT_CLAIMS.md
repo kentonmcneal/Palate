@@ -142,3 +142,5 @@ Kept briefly so the next session can see what was just touched.
 | codex | `codex/handoff-priorities` | `mobile/lib/places.ts` `mobile/lib/__tests__/places-response.test.ts` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-08T04:05:24.391897+00:00 | 2026-10-08T06:05:24.391897+00:00 | Overnight response validation; completed and tested offline; local commit. |
 
 | codex | `codex/handoff-priorities` | `mobile/app/restaurant/[place_id].tsx` `mobile/lib/__tests__/restaurant-loading-races.test.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-08T19:54:36.461239+00:00 | 2026-10-08T21:54:36.461239+00:00 | Restaurant wishlist response ownership; completed and released, offline tests passed. |
+
+| codex | `codex/handoff-priorities` | `mobile/app/(tabs)/add.tsx` `mobile/lib/__tests__/add-search-safety.test.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-08T19:58:45.480655+00:00 | 2026-10-08T21:58:45.480655+00:00 | Free search fallback verified; unavailable copy corrected; completed and released. |
