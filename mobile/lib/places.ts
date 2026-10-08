@@ -49,6 +49,20 @@ async function callProxy<T>(body: object): Promise<T> {
   return data as T;
 }
 
+/** A malformed success is not evidence that no restaurants exist. Keep it
+ * out of both search empty states and passive capture's negative evidence. */
+function checkedPlacesResponse(value: unknown): { places: Restaurant[]; degraded: boolean } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("temporarily_unavailable");
+  }
+  const response = value as { places?: unknown; degraded?: unknown };
+  if (!Array.isArray(response.places) ||
+      (response.degraded !== undefined && typeof response.degraded !== "boolean")) {
+    throw new Error("temporarily_unavailable");
+  }
+  return { places: response.places as Restaurant[], degraded: response.degraded === true };
+}
+
 export async function nearbyRestaurants(lat: number, lng: number, radius_m = 150) {
   const { places } = await nearbyRestaurantsDetailed(lat, lng, radius_m);
   return places;
@@ -64,7 +78,7 @@ export async function nearbyRestaurantsDetailed(lat: number, lng: number, radius
     lng,
     radius_m,
   });
-  return { places: res.places, degraded: res.degraded === true };
+  return checkedPlacesResponse(res); // Preserve degraded status only from a valid response.
 }
 
 /**
@@ -116,7 +130,7 @@ export async function searchRestaurantsDetailed(
     query,
     ...(near ?? {}),
   });
-  return { places: res.places ?? [], degraded: res.degraded === true };
+  return checkedPlacesResponse(res); // Preserve degraded status only from a valid response.
 }
 
 /** Places only. Prefer searchRestaurantsDetailed: a caller that renders an
