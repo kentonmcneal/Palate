@@ -155,6 +155,8 @@ export default function RestaurantDetailScreen() {
   const currentPlace = useRef(place_id);
   currentPlace.current = place_id;
   const loadState = useRef({ focused: false, busy: false, generation: 0 });
+  const saveOperation = useRef<object | null>(null);
+  const renderedGeneration = loadState.current.generation;
   const load = useCallback(async () => {
     const state = loadState.current;
     if (!state.focused || state.busy || currentPlace.current !== place_id) return;
@@ -167,6 +169,8 @@ export default function RestaurantDetailScreen() {
     setVisits([]);
     setAlreadySaved(false);
     setSaved(false);
+    setSaving(false);
+    saveOperation.current = null;
     setMyItems([]);
     setTopItems([]);
     setMatchScore(null);
@@ -366,10 +370,18 @@ export default function RestaurantDetailScreen() {
   }
 
   async function handleSave() {
-    if (!restaurant || alreadySaved || saved || saving) return;
+    const ownsScreen = () => loadState.current.focused &&
+      loadState.current.generation === renderedGeneration && currentPlace.current === place_id;
+    if (!ownsScreen() || !restaurant || alreadySaved || saved || saving || saveOperation.current) return;
+    const operation = {};
+    saveOperation.current = operation;
+    const current = () => ownsScreen() && saveOperation.current === operation;
+    let succeeded = false;
     setSaving(true);
     try {
       await addToWishlist(restaurant.google_place_id, { source: "manual" });
+      if (!current()) return;
+      succeeded = true;
       void triggerHapticSuccess();
       // Attributed to the recommendation this page was opened from, when it
       // was; otherwise recorded as a save from the page itself.
@@ -377,11 +389,14 @@ export default function RestaurantDetailScreen() {
       setSaved(true);
       setConfettiKey((k) => k + 1);
       const c = pickSaveCopy();
-      setTimeout(() => Alert.alert(c.title, c.body), 200);
+      setTimeout(() => { if (ownsScreen()) Alert.alert(c.title, c.body); }, 200);
     } catch (e: any) {
-      Alert.alert("Couldn't save", e?.message ?? "Try again");
+      if (current()) Alert.alert("Couldn't save", e?.message ?? "Try again");
     } finally {
-      setSaving(false);
+      if (current()) {
+        if (!succeeded) saveOperation.current = null;
+        setSaving(false);
+      }
     }
   }
 

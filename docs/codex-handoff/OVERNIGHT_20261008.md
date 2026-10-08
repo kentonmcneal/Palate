@@ -15,3 +15,11 @@ Restaurant loads now belong to the current route and focus generation. Late rest
 Validation: the initial six mounted regression cases failed before the fix. All ten final mounted cases pass. Full mobile Jest run: 198 suites passed, 2,439 tests passed, one skipped; TypeScript passed. The final retained-retry guard also passed its focused ten-case suite and TypeScript after the full suite started. All transports were mocked. No deploy, device test or paid request.
 
 Limits: this does not implement auth-change subscription handling while the screen remains focused, cancel already-issued transport requests, or change mutation callback ownership. Automatic capture, history, recommendations and social functionality still require device/release verification; passing unit tests is not that evidence.
+
+## Continued work: restaurant wishlist response ownership
+
+COMMITTED with this report: a Save action belongs to its restaurant route and focus/load generation. Duplicate synchronous taps and a retained completed handler cannot issue repeated wishlist writes. Late success/error responses and confirmation timers no longer update or alert over a different restaurant. A new restaurant can save while the old request is pending; current failures remain retryable. The already-issued wishlist write is not cancelled when navigating away.
+
+Verification: four new mounted regressions reproduced the duplicate-write/stale-response bugs before implementation. All17 restaurant loading/save cases and TypeScript pass after the final change. Tests use mocked transports, no paid calls. Full mobile suite was not repeated for this scoped follow-up; earlier full-suite evidence belongs to the prior checkpoint. No deployment/device verification.
+
+Limits: this is route/focus ownership, not an account-transition subscription or server-side authorization change. Visit logging, cuisine corrections and administrative removal callbacks remain separate candidates. A completion that arrives after leaving the screen no longer emits screen-local celebration/analytics; the original wishlist write may still succeed and is read on return.
