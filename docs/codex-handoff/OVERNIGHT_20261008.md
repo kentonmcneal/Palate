@@ -7,3 +7,11 @@ RUN: 14 malformed-response regression cases failed before implementation; all22 
 Limits: local code only, not shipped to devices. The new cases cover the shared loader boundary, not an on-device journey. Existing cost releases remain separate: places-proxy37 and disabled daily/monthly Google admission; AI enrichment disabled. Do not assume these local mobile changes are deployed.
 
 Next priorities: restaurant detail asynchronous loading ownership; preserve visible free local suggestions across wider-search failure; review request/cache coalescing without sharing private account state; core passive capture/device issues remain subject to existing native and user-account constraints.
+
+## Restaurant detail follow-up
+
+Restaurant loads now belong to the current route and focus generation. Late restaurant responses, failures and editorial blurbs cannot replace a newer screen; blurred/unmounted loads stop starting subsequent reads. Repeated retry taps share the active load, and a retained retry from an older route cannot restart that route. A missing restaurant clears old content; auth/database failures show the retry state. Route changes reset the previous photo.
+
+Validation: the initial six mounted regression cases failed before the fix. All ten final mounted cases pass. Full mobile Jest run: 198 suites passed, 2,439 tests passed, one skipped; TypeScript passed. The final retained-retry guard also passed its focused ten-case suite and TypeScript after the full suite started. All transports were mocked. No deploy, device test or paid request.
+
+Limits: this does not implement auth-change subscription handling while the screen remains focused, cancel already-issued transport requests, or change mutation callback ownership. Automatic capture, history, recommendations and social functionality still require device/release verification; passing unit tests is not that evidence.

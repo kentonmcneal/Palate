@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadError } from "../../components/LoadError";
 import { CuisinePicker } from "../../components/CuisinePicker";
 import { saveVisit } from "../../lib/visits";
@@ -97,6 +97,7 @@ export default function RestaurantDetailScreen() {
   // generated gradient — see lib/place-photos.ts.
   const [placePhoto, setPlacePhoto] = useState<string | null>(null);
   useEffect(() => {
+    setPlacePhoto(null);
     if (!place_id) return;
     let alive = true;
     void loadPlacePhotos([String(place_id)])
@@ -151,19 +152,41 @@ export default function RestaurantDetailScreen() {
     );
   }, [restaurant, router]);
 
+  const currentPlace = useRef(place_id);
+  currentPlace.current = place_id;
+  const loadState = useRef({ focused: false, busy: false, generation: 0 });
   const load = useCallback(async () => {
+    const state = loadState.current;
+    if (!state.focused || state.busy || currentPlace.current !== place_id) return;
+    state.busy = true;
+    const generation = ++state.generation;
+    const current = () => state.focused && state.generation === generation && currentPlace.current === place_id;
+    setLoading(true);
+    setError(null);
+    setRestaurant(null);
+    setVisits([]);
+    setAlreadySaved(false);
+    setSaved(false);
+    setMyItems([]);
+    setTopItems([]);
+    setMatchScore(null);
+    setMatchReasons([]);
+    setMatchConfidence("low");
+    setBlurb(null);
+    setBlurbLoading(false);
+    setCuisineOverridden(false);
     try {
-      setLoading(true);
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (!current()) return;
+      if (authError) throw authError;
       const { data: rest, error: rErr } = await supabase
         .from("restaurants_resolved")
         .select("*")
         .eq("google_place_id", place_id)
         .maybeSingle();
-      if (rErr || !rest) {
-        setLoading(false);
-        return;
-      }
+      if (!current()) return;
+      if (rErr) throw rErr;
+      if (!rest) return;
       // Overlay so consumers reading `.cuisine_type` etc. see the resolved
       // (override-applied) value. The raw `resolved_*` keys stay on the row
       // so the badge logic can detect "this was user-corrected" by diff.
@@ -187,9 +210,9 @@ export default function RestaurantDetailScreen() {
       // loading flag drives a skeleton so cold-cache fetches don't look broken.
       setBlurbLoading(true);
       void loadEditorialBlurb(place_id)
-        .then((b) => { setBlurb(b); })
-        .catch(() => setBlurb(null))
-        .finally(() => setBlurbLoading(false));
+        .then((b) => { if (current()) setBlurb(b); })
+        .catch(() => { if (current()) setBlurb(null); })
+        .finally(() => { if (current()) setBlurbLoading(false); });
 
       const [visitsRes, vector, wishRes, mine, top] = await Promise.all([
         user ? supabase
@@ -209,6 +232,7 @@ export default function RestaurantDetailScreen() {
         topItemsForRestaurant(r.id, 5).catch(() => []),
       ]);
 
+      if (!current()) return;
       setVisits((visitsRes as any).data ?? []);
       setAlreadySaved(!!(wishRes as any).data);
       setMyItems(mine);
@@ -219,6 +243,7 @@ export default function RestaurantDetailScreen() {
         // compatibility reads only the tag/rating fields; extra row fields are
         // ignored, so passing the whole row is safe.
         const personal = await loadPersonalSignal().catch(() => null);
+        if (!current()) return;
         const graph = assembleGraph(vector, personal);
         const compat = getCompatibility(graph, r as any);
         setMatchScore(compat.score);
@@ -227,13 +252,25 @@ export default function RestaurantDetailScreen() {
       }
       setError(null);
     } catch (e: any) {
-      setError(e ?? new Error("restaurant load failed"));
+      if (current()) setError(e ?? new Error("restaurant load failed"));
     } finally {
-      setLoading(false);
+      if (current()) {
+        state.busy = false;
+        setLoading(false);
+      }
     }
   }, [place_id]);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => {
+    const state = loadState.current;
+    state.focused = true;
+    void load();
+    return () => {
+      state.focused = false;
+      state.busy = false;
+      state.generation++;
+    };
+  }, [load]));
 
   // Common cuisines for the override picker. Intentionally short — covers
   /**
@@ -363,7 +400,7 @@ export default function RestaurantDetailScreen() {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={{ paddingHorizontal: spacing.lg }}>
-          <LoadError error={error} onRetry={() => { setLoading(true); setError(null); load(); }} />
+          <LoadError error={error} onRetry={() => { void load(); }} />
         </View>
       </SafeAreaView>
     );
