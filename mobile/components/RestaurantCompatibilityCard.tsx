@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { View, StyleSheet, Pressable, Alert, Animated, Easing } from "react-native";
 import { Text } from "./Text";
 import { useRouter } from "expo-router";
-import { colors, spacing, type, card, shadow, categoryColors } from "../theme";
+import { colors, spacing, type, card, shadow, categoryColors, foodColors } from "../theme";
 import type { RankedRestaurant } from "../lib/recommendation/types";
 import { addToWishlist } from "../lib/palate-insights";
 import { triggerHapticSuccess, triggerHapticSelection } from "../lib/haptics";
@@ -154,6 +154,7 @@ export function RestaurantCompatibilityCard({ restaurant, surface, bucket, onDis
           name={restaurant.name}
           cuisine={restaurant.cuisine_type}
           photoUrl={photo}
+          height={180}
         />
       )}
       {/* A rail in the cuisine's hue down the card's edge. The list was a
@@ -178,6 +179,7 @@ export function RestaurantCompatibilityCard({ restaurant, surface, bucket, onDis
           <Text style={styles.name} numberOfLines={2}>{restaurant.name}</Text>
           <Text style={styles.sub}>{subline.length ? subline : "Nearby"}</Text>
         </View>
+      </View>
         <View style={styles.scoreCol}>
           {m.confidence === "low" ? (
             // No real taste signal yet — don't show a precise "% match" we
@@ -202,7 +204,6 @@ export function RestaurantCompatibilityCard({ restaurant, surface, bucket, onDis
             </>
           )}
         </View>
-      </View>
 
       {/* Override mode: render verbatim (used by Featured Lists for facts).
           Otherwise use the strict 5-word descriptor format. */}
@@ -225,11 +226,14 @@ export function RestaurantCompatibilityCard({ restaurant, surface, bucket, onDis
         <View>
           <Pressable
             onPress={(e) => { e.stopPropagation(); save(); }}
-            disabled={saved}
+            disabled={saved || saving}
+            accessibilityRole="button"
+            accessibilityLabel={saved ? `${restaurant.name} saved` : `Save ${restaurant.name}`}
+            accessibilityState={{ disabled: saved || saving, busy: saving }}
             style={[styles.btnPrimary, saved && styles.btnDone]}
           >
             <Text style={[styles.btnPrimaryText, saved && styles.btnDoneText]}>
-              {saving ? "…" : saved ? "Saved" : "Save"}
+              {saving ? "Saving…" : saved ? "Saved ✓" : "Save"}
             </Text>
           </Pressable>
           <SaveBurst fire={burstKey} />
@@ -245,6 +249,8 @@ export function RestaurantCompatibilityCard({ restaurant, surface, bucket, onDis
             void trackRecEvent("maps_opened", restaurant.google_place_id, { ...ctx, provider: "google" });
             openInGoogleMaps(restaurant.name, { lat: restaurant.latitude, lng: restaurant.longitude, placeId: restaurant.google_place_id });
           }}
+          accessibilityRole="button"
+          accessibilityLabel={`Directions to ${restaurant.name}`}
           style={styles.btnGhost}
         >
           <Text style={styles.btnGhostText}>Maps</Text>
@@ -330,7 +336,7 @@ const styles = StyleSheet.create({
   sub: { ...type.small, marginTop: 4 },
   // Score is highlighted but smaller than the name so it never out-competes
   // the restaurant identity itself.
-  scoreCol: { alignItems: "flex-end", minWidth: 72 },
+  scoreCol: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, alignSelf: "flex-start", marginTop: 12, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: colors.wash },
   scoreBand: { fontSize: 13, fontWeight: "800", letterSpacing: -0.1, textAlign: "right" },
   scoreLabel: {
     fontSize: 10, fontWeight: "700", color: colors.mute, letterSpacing: 0.3,
@@ -349,25 +355,27 @@ const styles = StyleSheet.create({
   tagText: { fontSize: 10, fontWeight: "700", color: colors.ink },
 
   rail: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4 },
-  tile: { marginRight: 12 },
+  tile: { flexShrink: 0 },
   star: { color: categoryColors.saffron, fontWeight: "700" },
   cuisineText: { fontWeight: "700" },
 
   actions: { marginTop: 12, flexDirection: "row", gap: 6, flexWrap: "wrap" },
   btnPrimary: {
-    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999,
-    backgroundColor: colors.red,
+    minHeight: 44, minWidth: 76, alignItems: "center", justifyContent: "center",
+    paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14,
+    backgroundColor: colors.primaryFill,
   },
   btnPrimaryText: { color: "#fff", fontSize: 13, fontWeight: "800" },
-  btnDone: { backgroundColor: colors.faint, borderWidth: 1, borderColor: colors.line },
-  btnDoneText: { color: colors.mute },
+  btnDone: { backgroundColor: foodColors.basil, borderWidth: 1, borderColor: foodColors.basil },
+  btnDoneText: { color: foodColors.basilInk },
   btnGhost: {
-    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999,
-    backgroundColor: colors.faint, borderWidth: 1, borderColor: colors.line,
+    minHeight: 44, minWidth: 76, alignItems: "center", justifyContent: "center",
+    paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14,
+    backgroundColor: colors.wash, borderWidth: 1, borderColor: colors.line,
   },
   btnGhostText: { fontSize: 13, fontWeight: "700", color: colors.ink },
   btnSubtle: { paddingHorizontal: 10, paddingVertical: 8, marginLeft: "auto" },
   btnSubtleText: { fontSize: 11, fontWeight: "600", color: colors.mute },
-  hideBtn: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.faint, borderWidth: 1, borderColor: colors.line },
+  hideBtn: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.faint, borderWidth: 1, borderColor: colors.line },
   hideText: { fontSize: 13, fontWeight: "800", color: colors.mute },
 });

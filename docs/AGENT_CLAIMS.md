@@ -152,3 +152,5 @@ Kept briefly so the next session can see what was just touched.
 | codex | `codex/handoff-priorities` | `mobile/app/(tabs)/visits.tsx` `mobile/lib/__tests__/visits-loading-races.test.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-09T02:11:37.295211+00:00 | 2026-10-09T04:11:37.295211+00:00 | Visit history account generation; completed and released. |
 
 | codex | `codex/handoff-priorities` | `mobile/theme.ts` `mobile/app/(tabs)/index.tsx` `mobile/app/(tabs)/discover.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-09T05:07:20.179036+00:00 | 2026-10-09T07:07:20.179036+00:00 | Completed and released: vibrant Palate presentation; full199-suite gate green; no deployment. |
+
+| codex | `codex/handoff-priorities` | `mobile/components/RestaurantCompatibilityCard.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-09T05:22:54.281309+00:00 | 2026-10-09T07:22:54.281309+00:00 | Completed and released: card presentation; TypeScript and focused checks passed; no deployment. |

@@ -53,3 +53,9 @@ Validation: five new mounted regressions failed before implementation. Four focu
 COMMITTED with this report: cream page ground, warmer readable neutrals, sunshine mastheads, tomato discovery heading and Home craving headline, 44-point add-visit control. Existing data, photo behavior, ranking, capture, history and social logic unchanged. New food accents separate from status colors. No service/API additions.
 
 RUN: TypeScript and full Jest199 suites passed (2457 passed,1 skipped). WORKING TREE then COMMITTED source validation only: native render/device not verified due unavailable local iOS build. HTML concept is not proof of native appearance. No EAS/backend deployment. Next: iPhone visual verification with existing real content, check food card hierarchy and empty/search states; batch approved release after validation. Prior code68c7c42 remains a rollback reference.
+
+## October 9: restaurant card hierarchy and controls
+
+COMMITTED with this report: existing cached photos use180-point art; match label moves below identity so the name has more space, duplicate tile spacing removed. Save/Maps/dismiss targets44points, Save uses accessible primaryFill, saving is announced and disabled during visible pending state, saved confirmation uses basil. No new image requests, fake photos, ranking or data-source changes.
+
+RUN: TypeScript and2targeted suites7tests passed; measured white/primaryFill5.37:1 and basil text8.68:1. Prior full199suite2457pass evidence predates this card change. Native layout and screen-reader/device interaction remain unverified; no deployment. Existing asynchronous card save ownership is not fixed by disabling the visible pending button; same-tick/stale-account callbacks require separate work.
