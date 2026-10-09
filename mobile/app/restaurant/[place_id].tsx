@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadError } from "../../components/LoadError";
 import { CuisinePicker } from "../../components/CuisinePicker";
 import { saveVisit } from "../../lib/visits";
+import { accountWriteSession, isAccountWriteSession, type AccountWriteSession } from "../../lib/account-write";
 import {
   View,
   StyleSheet,
@@ -88,6 +89,11 @@ type VisitRow = {
 };
 
 export default function RestaurantDetailScreen() {
+  const account = accountWriteSession();
+  return <RestaurantDetailSession key={account.generation} account={account} />;
+}
+
+function RestaurantDetailSession({ account }: { account: AccountWriteSession }) {
   const router = useRouter();
   const { place_id } = useLocalSearchParams<{ place_id: string }>();
   const [restaurant, setRestaurant] = useState<RestaurantRow | null>(null);
@@ -98,13 +104,13 @@ export default function RestaurantDetailScreen() {
   const [placePhoto, setPlacePhoto] = useState<string | null>(null);
   useEffect(() => {
     setPlacePhoto(null);
-    if (!place_id) return;
+    if (!place_id || !isAccountWriteSession(account)) return;
     let alive = true;
     void loadPlacePhotos([String(place_id)])
-      .then((m) => alive && setPlacePhoto(m.get(String(place_id)) ?? null))
+      .then((m) => alive && isAccountWriteSession(account) && setPlacePhoto(m.get(String(place_id)) ?? null))
       .catch(() => {});
     return () => { alive = false; };
-  }, [place_id]);
+  }, [place_id, account]);
   const [visits, setVisits] = useState<VisitRow[]>([]);
   const [matchScore, setMatchScore] = useState<number | null>(null);
   const [matchReasons, setMatchReasons] = useState<string[]>([]);
@@ -123,8 +129,12 @@ export default function RestaurantDetailScreen() {
   const [admin, setAdmin] = useState(false);
 
   useEffect(() => {
-    isAdmin().then(setAdmin).catch(() => {});
-  }, []);
+    let alive = true;
+    if (isAccountWriteSession(account)) {
+      isAdmin().then((value) => { if (alive && isAccountWriteSession(account)) setAdmin(value); }).catch(() => {});
+    }
+    return () => { alive = false; };
+  }, [account]);
 
   const handleBlacklist = useCallback(() => {
     const r = restaurant;
@@ -161,10 +171,10 @@ export default function RestaurantDetailScreen() {
   const renderedGeneration = loadState.current.generation;
   const load = useCallback(async () => {
     const state = loadState.current;
-    if (!state.focused || state.busy || currentPlace.current !== place_id) return;
+    if (!state.focused || state.busy || currentPlace.current !== place_id || !isAccountWriteSession(account)) return;
     state.busy = true;
     const generation = ++state.generation;
-    const current = () => state.focused && state.generation === generation && currentPlace.current === place_id;
+    const current = () => state.focused && state.generation === generation && currentPlace.current === place_id && isAccountWriteSession(account);
     setLoading(true);
     setError(null);
     setRestaurant(null);
@@ -265,7 +275,7 @@ export default function RestaurantDetailScreen() {
         setLoading(false);
       }
     }
-  }, [place_id]);
+  }, [place_id, account]);
 
   useFocusEffect(useCallback(() => {
     const state = loadState.current;
@@ -292,11 +302,11 @@ export default function RestaurantDetailScreen() {
    * which is one tap further on and only for the people who need it.
    */
   async function logBeenHere() {
-    if (!restaurant || logging || logOperation.current || !loadState.current.focused ||
+    if (!restaurant || logging || logOperation.current || !isAccountWriteSession(account) || !loadState.current.focused ||
       loadState.current.generation !== renderedGeneration || currentPlace.current !== place_id) return;
     const operation = {};
     const focus = focusGeneration.current;
-    const ownsScreen = () => loadState.current.focused &&
+    const ownsScreen = () => isAccountWriteSession(account) && loadState.current.focused &&
       focusGeneration.current === focus && currentPlace.current === place_id;
     const current = () => ownsScreen() && logOperation.current === operation;
     logOperation.current = operation;
@@ -388,7 +398,7 @@ export default function RestaurantDetailScreen() {
   }
 
   async function handleSave() {
-    const ownsScreen = () => loadState.current.focused &&
+    const ownsScreen = () => isAccountWriteSession(account) && loadState.current.focused &&
       loadState.current.generation === renderedGeneration && currentPlace.current === place_id;
     if (!ownsScreen() || !restaurant || alreadySaved || saved || saving || saveOperation.current) return;
     const operation = {};

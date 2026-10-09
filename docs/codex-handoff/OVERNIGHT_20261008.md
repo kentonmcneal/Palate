@@ -73,3 +73,11 @@ Manual I’ve been here actions now use a synchronous operation lock and focus/r
 Validation: seven mounted scenarios added; initial run reproduced duplicate writes, stale confirmation/navigation, and blocked new-route logging. Test saveVisit mock reset was added to isolate queued one-shot outcomes between cases. All24 detail loading/action tests and TypeScript pass. Full suite result recorded below after completion. Offline mocks only; already-dispatched writes are not cancelled. Account-generation ownership for the detail screen and cuisine/admin actions remains separate unfinished work. No device/native visual/deployed claim; published aesthetic release unchanged.
 
 Full mobile suite:200 suites passed,2477 tests passed,1 skipped.
+
+## Restaurant detail account lifetime
+
+RestaurantDetailScreen now mounts its stateful body by the existing account generation (same adapter as Visits). Loads, photo/admin results, wishlist saves, manual logs, and their late feedback check the captured account session. Signed-out mounts start no detail reads; account rerender clears old visible state even when the place route is unchanged. No new auth subscription or backend/security-policy change.
+
+Eight new mounted scenarios failed before the fix; all32 detail tests and TypeScript pass afterward. Covers A-to-B, sign-out, A-to-B-to-A before rerender; replacement pending load; signed-out reads; retained Save/Log callbacks and pending completion feedback. This verifies UI lifetime, not cancellation of already-issued requests or server authorization. Visible state reset relies on the existing account-driven rerender, matching Visits; physical device transition not observed. Cuisine override/revert and admin blacklist mutation callback ownership are still separate work. No deployment or paid calls.
+
+Full mobile suite:200 suites passed,2485 tests passed,1 skipped.
