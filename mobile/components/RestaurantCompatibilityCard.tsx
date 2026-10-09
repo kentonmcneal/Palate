@@ -1,5 +1,5 @@
 import React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { View, StyleSheet, Pressable, Alert, Animated, Easing } from "react-native";
 import { Text } from "./Text";
 import { useRouter } from "expo-router";
@@ -19,6 +19,7 @@ import { TapCard } from "./TapCard";
 import { PlaceArt, PlaceTile, cuisineHue } from "./PlaceArt";
 import { placeFacts } from "../lib/place-facts";
 import { cachedPlacePhoto } from "../lib/place-photos";
+import { accountWriteSession, isAccountWriteSession, type AccountWriteSession } from "../lib/account-write";
 
 // ============================================================================
 // RestaurantCompatibilityCard — single card UI used everywhere a restaurant
@@ -45,13 +46,31 @@ type Props = {
   mood?: string | null;
 };
 
-export function RestaurantCompatibilityCard({ restaurant, surface, bucket, onDismissed, reasonOverride, rank, requestId, slot, mood }: Props) {
+export function RestaurantCompatibilityCard(props: Props) {
+  const account = accountWriteSession();
+  return <RestaurantCardSession key={`${account.generation}:${props.restaurant.google_place_id}`} {...props} account={account} />;
+}
+
+function RestaurantCardSession({ restaurant, surface, bucket, onDismissed, reasonOverride, rank, requestId, slot, mood, account }: Props & { account: AccountWriteSession }) {
   const router = useRouter();
   const photo = cachedPlacePhoto(restaurant.google_place_id);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
+  // Lock immediately, before React renders the disabled button. Keep the
+  // lock after success so retained handlers cannot repeat a completed write.
+  const saveLocked = useRef(false);
+  const alive = useRef(false);
+  const confirmation = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useLayoutEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      if (confirmation.current) clearTimeout(confirmation.current);
+    };
+  }, []);
+  const isCurrent = () => alive.current && isAccountWriteSession(account);
   const m = restaurant.match;
   // One context for every event this card fires, so a click, a save and a
   // directions tap on the same card are recognisably the same showing.
@@ -84,20 +103,27 @@ export function RestaurantCompatibilityCard({ restaurant, surface, bucket, onDis
   }
 
   async function save() {
-    if (saved || saving) return;
+    if (!isCurrent() || saveLocked.current) return;
+    saveLocked.current = true;
     setSaving(true);
     try {
       await addToWishlist(restaurant.google_place_id, { source: "recommendation" });
+      if (!isCurrent()) return;
       void triggerHapticSuccess();
       void trackRecEvent("restaurant_saved", restaurant.google_place_id, ctx);
       setSaved(true);
       setBurstKey((k) => k + 1);
       const c = pickSaveCopy();
-      setTimeout(() => Alert.alert(c.title, c.body), 350);
+      confirmation.current = setTimeout(() => {
+        confirmation.current = null;
+        if (isCurrent()) Alert.alert(c.title, c.body);
+      }, 350);
     } catch (e: any) {
+      if (!isCurrent()) return;
+      saveLocked.current = false;
       Alert.alert("Couldn't save", e?.message ?? "Try again");
     } finally {
-      setSaving(false);
+      if (isCurrent()) setSaving(false);
     }
   }
 

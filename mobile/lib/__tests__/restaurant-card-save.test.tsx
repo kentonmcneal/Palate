@@ -1,0 +1,43 @@
+import React from 'react';
+import {Alert} from 'react-native';
+import {RestaurantCompatibilityCard as Card} from '../../components/RestaurantCompatibilityCard';
+import {addToWishlist} from '../palate-insights';
+import {trackRecEvent} from '../recommendation-events';
+import {__resetUsernameGate,setUsernameGateAccount} from '../username-gate';
+const {create,act}=require('react-test-renderer');
+jest.mock('expo-router',()=>({useRouter:()=>({push:jest.fn()})}));
+jest.mock('../supabase',()=>({supabase:{}}));
+jest.mock('../palate-insights',()=>({addToWishlist:jest.fn()}));
+jest.mock('../haptics',()=>({triggerHapticSuccess:jest.fn(),triggerHapticSelection:jest.fn()}));
+jest.mock('../maps',()=>({openInAppleMaps:jest.fn(),openInGoogleMaps:jest.fn()}));
+jest.mock('../recommendation-events',()=>({trackRecEvent:jest.fn(),trackImpression:jest.fn(),rememberRecTouch:jest.fn()}));
+jest.mock('../save-copy',()=>({pickSaveCopy:()=>({title:'Saved',body:'Ready for later'})}));
+jest.mock('../place-photos',()=>({cachedPlacePhoto:()=>null}));
+jest.mock('../../components/Impressions',()=>({Impression:({children}:any)=>children}));
+jest.mock('../../components/TapCard',()=>({TapCard:({children}:any)=>children}));
+jest.mock('../../components/notInterested',()=>({askNotInterested:jest.fn()}));
+jest.mock('../../components/PlaceArt',()=>({PlaceArt:()=>null,PlaceTile:()=>null,cuisineHue:()=> '#C13A2F'}));
+jest.mock('../../components/AnimatedNumber',()=>({AnimatedNumber:()=>null}));
+jest.mock('../../components/SaveBurst',()=>({SaveBurst:()=>null}));
+const restaurant=(id:string):any=>({google_place_id:id,name:id,match:{score:80,confidence:'high',reasons:['Matches your taste']}});
+const view=(id:string)=><Card restaurant={restaurant(id)} surface={'home' as any}/>;
+let tree:any;
+const press=()=>tree.root.findAll((n:any)=>n.props.accessibilityRole==='button' && n.props.accessibilityLabel?.startsWith('Save ') && n.props.onPress)[0].props.onPress;
+const event=()=>({stopPropagation:jest.fn()});
+function pending(){let resolve!:(v?:any)=>void,reject!:(e:any)=>void;const promise=new Promise((r,j)=>{resolve=r;reject=j;});return{promise,resolve,reject};}
+async function mount(){await act(async()=>{tree=create(view('A'))});}
+async function replace(id:string){await act(async()=>tree.update(view(id)));}
+const text=()=>JSON.stringify(tree.toJSON());
+beforeEach(()=>{jest.clearAllMocks();jest.useFakeTimers();jest.spyOn(Alert,'alert').mockImplementation(()=>{});__resetUsernameGate();setUsernameGateAccount('user-A');(addToWishlist as jest.Mock).mockResolvedValue(undefined);});
+afterEach(async()=>{if(tree)await act(async()=>tree.unmount());tree=null;jest.clearAllTimers();jest.useRealTimers();jest.restoreAllMocks();});
+test('same-tick double tap starts one save',async()=>{const p=pending();(addToWishlist as jest.Mock).mockReturnValue(p.promise);await mount();const save=press();await act(async()=>{save(event());save(event())});expect(addToWishlist).toHaveBeenCalledTimes(1);});
+test('old card handler cannot save after replacement',async()=>{await mount();const save=press();await replace('B');await act(async()=>save(event()));expect(addToWishlist).not.toHaveBeenCalled();});
+test('pending old save cannot decorate replacement or send telemetry',async()=>{const p=pending();(addToWishlist as jest.Mock).mockReturnValue(p.promise);await mount();await act(async()=>press()(event()));await replace('B');await act(async()=>p.resolve());await act(async()=>jest.runOnlyPendingTimers());expect(text()).not.toContain('Saved ✓');expect(Alert.alert).not.toHaveBeenCalled();expect(trackRecEvent).not.toHaveBeenCalled();});
+test('confirmation timer is cancelled on unmount',async()=>{await mount();await act(async()=>press()(event()));await act(async()=>tree.unmount());tree=null;await act(async()=>jest.runOnlyPendingTimers());expect(Alert.alert).not.toHaveBeenCalled();});
+test.each(['user-B',null,'roundtrip'])('account transition %s invalidates pending save',async(next)=>{const p=pending();(addToWishlist as jest.Mock).mockReturnValue(p.promise);await mount();await act(async()=>press()(event()));setUsernameGateAccount(next==='roundtrip'?'user-B':next);if(next==='roundtrip')setUsernameGateAccount('user-A');await act(async()=>p.resolve());await act(async()=>jest.runOnlyPendingTimers());expect(Alert.alert).not.toHaveBeenCalled();expect(trackRecEvent).not.toHaveBeenCalled();expect(text()).not.toContain('Saved ✓');});
+test('current success confirms once and retained handler stays locked',async()=>{await mount();const save=press();await act(async()=>save(event()));await act(async()=>save(event()));await act(async()=>jest.runOnlyPendingTimers());expect(addToWishlist).toHaveBeenCalledTimes(1);expect(Alert.alert).toHaveBeenCalledTimes(1);expect(text()).toContain('Saved ✓');});
+test('current failure allows retry',async()=>{(addToWishlist as jest.Mock).mockRejectedValueOnce(new Error('offline'));await mount();await act(async()=>press()(event()));expect(Alert.alert).toHaveBeenCalledWith("Couldn't save",'offline');await act(async()=>press()(event()));expect(addToWishlist).toHaveBeenCalledTimes(2);expect(text()).toContain('Saved ✓');});
+test('old failure cannot alert over a replacement card',async()=>{const p=pending();(addToWishlist as jest.Mock).mockReturnValue(p.promise);await mount();await act(async()=>press()(event()));await replace('B');await act(async()=>p.reject(new Error('stale failure')));expect(Alert.alert).not.toHaveBeenCalled();});
+test('replacement can save while old write is pending',async()=>{const p=pending();(addToWishlist as jest.Mock).mockReturnValueOnce(p.promise).mockResolvedValueOnce(undefined);await mount();await act(async()=>press()(event()));await replace('B');await act(async()=>press()(event()));expect(addToWishlist).toHaveBeenLastCalledWith('B',{source:'recommendation'});await act(async()=>p.resolve());await act(async()=>jest.runOnlyPendingTimers());expect(Alert.alert).toHaveBeenCalledTimes(1);expect(text()).toContain('Saved ✓');});
+test('account rerender clears completed save state',async()=>{await mount();await act(async()=>press()(event()));setUsernameGateAccount('user-B');await replace('A');expect(text()).not.toContain('Saved ✓');await act(async()=>press()(event()));expect(addToWishlist).toHaveBeenCalledTimes(2);});
+test('retained handler is invalid immediately on account change',async()=>{await mount();const save=press();setUsernameGateAccount('user-B');await act(async()=>save(event()));expect(addToWishlist).not.toHaveBeenCalled();});

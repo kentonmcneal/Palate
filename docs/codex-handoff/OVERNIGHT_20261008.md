@@ -59,3 +59,9 @@ RUN: TypeScript and full Jest199 suites passed (2457 passed,1 skipped). WORKING 
 COMMITTED with this report: existing cached photos use180-point art; match label moves below identity so the name has more space, duplicate tile spacing removed. Save/Maps/dismiss targets44points, Save uses accessible primaryFill, saving is announced and disabled during visible pending state, saved confirmation uses basil. No new image requests, fake photos, ranking or data-source changes.
 
 RUN: TypeScript and2targeted suites7tests passed; measured white/primaryFill5.37:1 and basil text8.68:1. Prior full199suite2457pass evidence predates this card change. Native layout and screen-reader/device interaction remain unverified; no deployment. Existing asynchronous card save ownership is not fixed by disabling the visible pending button; same-tick/stale-account callbacks require separate work.
+
+## October 9 morning: restaurant-card save ownership
+
+COMMITTED with this report: synchronous save lock prevents same-tick duplicates and retained completed handlers; card sessions keyed to account generation and place; unmount/replacement revokes result handlers and clears delayed confirmation. Current failures unlock retry. Account changes immediately invalidate callbacks even before parent rerender. Existing issued server writes are not cancelled.
+
+RUN:8of9 initial mounted scenarios failed before fix. Final13 card cases and full200suites2470passed1skipped, plus TypeScript, pass. All network/wishlist/telemetry mocked; no paid calls or deployment. Limits: background navigation retaining the mounted card and dismissal callbacks are not separately focus-scoped by this change. Saved display resets on parent account rerender, not a new auth subscription. Native visual/device release verification remains pending.
