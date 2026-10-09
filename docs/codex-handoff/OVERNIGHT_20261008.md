@@ -29,3 +29,9 @@ Limits: this is route/focus ownership, not an account-transition subscription or
 COMMITTED with this report: the empty degraded-search explanation no longer promises service will return tomorrow. Disabled/monthly policies do not justify that promise. The replacement explains current unavailability and directs the learner to search existing places by another name. No search, cache, retention or spending-policy logic changed.
 
 Verification: actual mounted Add screen with real suggestion debounce and mocked service boundaries preserves local suggestions after both a wider-search exception and an empty degraded response. Each remains usable for manual visit logging without a second wider-search call. Added regression for the unverified tomorrow promise failed before the copy fix. Four focused suites/79 tests and TypeScript pass. Existing query-edit reset test updated to the new text. No paid calls, deployment or device proof. This closes the narrow local-fallback investigation for Add; availability/coverage of production cached data remains unverified.
+
+## Continued work: visit-history search recovery
+
+COMMITTED with this report: no-match visit search now offers Show all visits, clearing only the local filter, plus short guidance. Existing empty-history Add a meal flow is unchanged. Header now correctly says newest first, matching groupByDay ordering; the previous oldest-to-newest label contradicted the rendered ordering.
+
+Validation: TypeScript passed, and all11 existing visit-history helper tests passed, including empty-query restoration and newest-first ordering. No new tests were added for this simple state-reset button. This is source/helper-test evidence, not mounted interaction or device visual verification. No additional request, dependency, paid call or deployment.

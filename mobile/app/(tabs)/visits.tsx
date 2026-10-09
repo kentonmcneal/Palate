@@ -79,7 +79,7 @@ export default function VisitsScreen() {
         <Text style={[type.body, { color: colors.mute, marginTop: 4 }]}>
           {visits.length === 0
             ? "Your confirmed and manually added visits appear here."
-            : `${visits.length} ${visits.length === 1 ? "meal" : "meals"}, oldest to newest.`}
+            : `${visits.length} ${visits.length === 1 ? "meal" : "meals"}, newest first.`}
         </Text>
       </View>
 
@@ -138,6 +138,15 @@ export default function VisitsScreen() {
       ) : searching && sections.length === 0 ? (
         <View style={styles.center}>
           <Text style={type.subtitle}>No visits match "{query.trim()}".</Text>
+          <Text style={styles.emptyBody}>Try another name, or return to your full history.</Text>
+          <Pressable
+            onPress={() => setQuery("")}
+            style={styles.emptyCta}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search and show all visits"
+          >
+            <Text style={styles.emptyCtaText}>Show all visits</Text>
+          </Pressable>
         </View>
       ) : (
         <SectionList
