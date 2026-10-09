@@ -17,6 +17,7 @@ import { getInbox } from "../../lib/passive-confirm";
 import { groupByDay, repeatOrdinals, filterVisits } from "../../lib/visit-history";
 import { loadView } from "../../lib/load-state";
 import { LoadError } from "../../components/LoadError";
+import { accountWriteSession, isAccountWriteSession, type AccountWriteSession } from "../../lib/account-write";
 
 /**
  * Visits — the dining memory, finally somewhere you can find it.
@@ -34,6 +35,11 @@ import { LoadError } from "../../components/LoadError";
  * does not.
  */
 export default function VisitsScreen() {
+  const account = accountWriteSession();
+  return <VisitsSession key={account.generation} account={account} />;
+}
+
+function VisitsSession({ account }: { account: AccountWriteSession }) {
   const router = useRouter();
   const [visits, setVisits] = useState<Visit[]>([]);
   const [pending, setPending] = useState(0);
@@ -45,9 +51,9 @@ export default function VisitsScreen() {
   const pendingLoad = useRef<object | null>(null);
   const load = useCallback(async () => {
     const owner = focusOwner.current;
-    if (!owner || pendingLoad.current === owner) return;
+    if (!owner || !isAccountWriteSession(account) || pendingLoad.current === owner) return;
     pendingLoad.current = owner;
-    const current = () => focusOwner.current === owner;
+    const current = () => focusOwner.current === owner && isAccountWriteSession(account);
     setLoading(true);
     setError(null);
     try {
@@ -65,7 +71,7 @@ export default function VisitsScreen() {
       if (pendingLoad.current === owner) pendingLoad.current = null;
       if (current()) setLoading(false);
     }
-  }, []);
+  }, [account]);
 
   useFocusEffect(useCallback(() => {
     const owner = {};

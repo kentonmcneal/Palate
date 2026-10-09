@@ -41,3 +41,9 @@ Validation: TypeScript passed, and all11 existing visit-history helper tests pas
 COMMITTED with this report: each Visits focus owns its refresh. Responses and failures from an earlier focus cannot overwrite current history, pending-review counts or loading state. Repeated retry taps share the active request. Refresh keeps the existing content-first error behavior.
 
 Validation: all3 new mounted regressions failed before the fix and pass afterward. Focused23tests and TypeScript pass. Full mobile Jest suite after this batch:199suites passed,2452tests passed,1skipped. No external service calls, deployment or device proof. This is focus lifecycle protection; account changes that do not cause blur/remount remain a separate audit, and transport requests already dispatched are not cancelled.
+
+## Continued work: account-bound visit history
+
+COMMITTED with this report: Visits reuses the existing account generation (as Add already does). Account rerenders remount visit state; reads require a current signed-in token; pending responses check that token before publishing. A→B, sign-out and A→B→A transitions invalidate old results even before the root rerender.
+
+Validation: five new mounted regressions failed before implementation. Four focused suites/68tests and TypeScript pass after it; no new auth subscription or extra auth/API call. Full-suite199/2452 evidence belongs to the preceding focus-ownership commit, not this follow-up. No deployment or device/account-live test. Already-visible state is cleared on the existing root account rerender; this patch does not introduce a synchronous global account subscription, change server authorization, or cancel dispatched transport reads.
