@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { placeFacts } from "../../lib/place-facts";
 import {
   View,
@@ -41,23 +41,38 @@ export default function VisitsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
 
+  const focusOwner = useRef<object | null>(null);
+  const pendingLoad = useRef<object | null>(null);
   const load = useCallback(async () => {
+    const owner = focusOwner.current;
+    if (!owner || pendingLoad.current === owner) return;
+    pendingLoad.current = owner;
+    const current = () => focusOwner.current === owner;
+    setLoading(true);
+    setError(null);
     try {
       const [all, inbox] = await Promise.all([
         recentVisits(500),
         getInbox().catch(() => []),
       ]);
+      if (!current()) return;
       setVisits(all);
       setPending(inbox.length);
       setError(null);
     } catch (e: any) {
-      setError(e ?? new Error("visits load failed"));
+      if (current()) setError(e ?? new Error("visits load failed"));
     } finally {
-      setLoading(false);
+      if (pendingLoad.current === owner) pendingLoad.current = null;
+      if (current()) setLoading(false);
     }
   }, []);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => {
+    const owner = {};
+    focusOwner.current = owner;
+    void load();
+    return () => { if (focusOwner.current === owner) focusOwner.current = null; };
+  }, [load]));
 
   // Ordinals come from the FULL history, not the filtered view — searching for
   // one restaurant must not renumber your visits to it.
@@ -116,7 +131,7 @@ export default function VisitsScreen() {
 
       {view === "error" ? (
         <View style={{ paddingHorizontal: spacing.lg }}>
-          <LoadError error={error} onRetry={() => { setLoading(true); load(); }} />
+          <LoadError error={error} onRetry={() => { void load(); }} />
         </View>
       ) : view === "loading" ? (
         <View style={styles.center}><ActivityIndicator color={colors.red} /></View>

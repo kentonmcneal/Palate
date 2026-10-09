@@ -146,3 +146,5 @@ Kept briefly so the next session can see what was just touched.
 | codex | `codex/handoff-priorities` | `mobile/app/(tabs)/add.tsx` `mobile/lib/__tests__/add-search-safety.test.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-08T19:58:45.480655+00:00 | 2026-10-08T21:58:45.480655+00:00 | Free search fallback verified; unavailable copy corrected; completed and released. |
 
 | codex | `codex/handoff-priorities` | `mobile/app/(tabs)/visits.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-09T00:15:48.479605+00:00 | 2026-10-09T02:15:48.479605+00:00 | Visit history empty-search recovery UX; completed and released. |
+
+| codex | `codex/handoff-priorities` | `mobile/app/(tabs)/visits.tsx` `mobile/lib/__tests__/visits-loading-races.test.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-09T01:06:14.792442+00:00 | 2026-10-09T03:06:14.792442+00:00 | Visit history focus refresh ownership; completed and released. |

@@ -35,3 +35,9 @@ Verification: actual mounted Add screen with real suggestion debounce and mocked
 COMMITTED with this report: no-match visit search now offers Show all visits, clearing only the local filter, plus short guidance. Existing empty-history Add a meal flow is unchanged. Header now correctly says newest first, matching groupByDay ordering; the previous oldest-to-newest label contradicted the rendered ordering.
 
 Validation: TypeScript passed, and all11 existing visit-history helper tests passed, including empty-query restoration and newest-first ordering. No new tests were added for this simple state-reset button. This is source/helper-test evidence, not mounted interaction or device visual verification. No additional request, dependency, paid call or deployment.
+
+## Continued work: visit-history refresh ownership
+
+COMMITTED with this report: each Visits focus owns its refresh. Responses and failures from an earlier focus cannot overwrite current history, pending-review counts or loading state. Repeated retry taps share the active request. Refresh keeps the existing content-first error behavior.
+
+Validation: all3 new mounted regressions failed before the fix and pass afterward. Focused23tests and TypeScript pass. Full mobile Jest suite after this batch:199suites passed,2452tests passed,1skipped. No external service calls, deployment or device proof. This is focus lifecycle protection; account changes that do not cause blur/remount remain a separate audit, and transport requests already dispatched are not cancelled.
