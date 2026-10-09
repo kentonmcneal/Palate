@@ -156,3 +156,5 @@ Kept briefly so the next session can see what was just touched.
 | codex | `codex/handoff-priorities` | `mobile/components/RestaurantCompatibilityCard.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-09T05:22:54.281309+00:00 | 2026-10-09T07:22:54.281309+00:00 | Completed and released: card presentation; TypeScript and focused checks passed; no deployment. |
 
 | codex | `codex/handoff-priorities` | `mobile/components/RestaurantCompatibilityCard.tsx` `mobile/lib/__tests__/restaurant-card-save.test.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-09T13:05:30.496830+00:00 | 2026-10-09T15:05:30.496830+00:00 | Completed and released: card save ownership;200suites2470tests pass; no deployment. |
+
+| codex | `codex/handoff-priorities` | `mobile/app/restaurant/[place_id].tsx` `mobile/lib/__tests__/restaurant-loading-races.test.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-09T17:15:14.210910+00:00 | 2026-10-09T19:15:14.210910+00:00 | Manual visit logging focus/route ownership; offline only. |

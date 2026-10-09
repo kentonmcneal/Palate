@@ -65,3 +65,11 @@ RUN: TypeScript and2targeted suites7tests passed; measured white/primaryFill5.37
 COMMITTED with this report: synchronous save lock prevents same-tick duplicates and retained completed handlers; card sessions keyed to account generation and place; unmount/replacement revokes result handlers and clears delayed confirmation. Current failures unlock retry. Account changes immediately invalidate callbacks even before parent rerender. Existing issued server writes are not cancelled.
 
 RUN:8of9 initial mounted scenarios failed before fix. Final13 card cases and full200suites2470passed1skipped, plus TypeScript, pass. All network/wishlist/telemetry mocked; no paid calls or deployment. Limits: background navigation retaining the mounted card and dismissal callbacks are not separately focus-scoped by this change. Saved display resets on parent account rerender, not a new auth subscription. Native visual/device release verification remains pending.
+
+## Restaurant manual visit logging ownership
+
+Manual I’ve been here actions now use a synchronous operation lock and focus/route lifetime. Duplicate taps cannot start multiple saveVisit calls; retained handlers cannot write for a departed restaurant; late results cannot refresh or confirm on another page; new restaurant logging is not held by an old pending write. Confirmation Open it navigation also checks its original screen lifetime. The post-save refresh intentionally retains the operation while load generation advances.
+
+Validation: seven mounted scenarios added; initial run reproduced duplicate writes, stale confirmation/navigation, and blocked new-route logging. Test saveVisit mock reset was added to isolate queued one-shot outcomes between cases. All24 detail loading/action tests and TypeScript pass. Full suite result recorded below after completion. Offline mocks only; already-dispatched writes are not cancelled. Account-generation ownership for the detail screen and cuisine/admin actions remains separate unfinished work. No device/native visual/deployed claim; published aesthetic release unchanged.
+
+Full mobile suite:200 suites passed,2477 tests passed,1 skipped.

@@ -1,5 +1,6 @@
 import React from 'react';
 import {Alert} from 'react-native';
+import {saveVisit} from '../visits';
 import {addToWishlist} from '../palate-insights';
 import Screen from '../../app/restaurant/[place_id]';
 import {supabase} from '../supabase';
@@ -7,7 +8,8 @@ import {loadEditorialBlurb} from '../restaurant-blurb';
 import {LoadError} from '../../components/LoadError';
 const {create,act}=require('react-test-renderer');
 let mockPlace='A',mockFocused=true;
-jest.mock('expo-router',()=>({useRouter:()=>({back:jest.fn(),push:jest.fn()}),useLocalSearchParams:()=>({place_id:mockPlace}),useFocusEffect:(f:any)=>require('react').useEffect(()=>mockFocused?f():undefined,[f,mockFocused])}));
+const mockPush=jest.fn();
+jest.mock('expo-router',()=>({useRouter:()=>({back:jest.fn(),push:mockPush}),useLocalSearchParams:()=>({place_id:mockPlace}),useFocusEffect:(f:any)=>require('react').useEffect(()=>mockFocused?f():undefined,[f,mockFocused])}));
 jest.mock('../supabase',()=>({supabase:{auth:{getUser:jest.fn()},from:jest.fn()}}));
 jest.mock('../restaurant-blurb',()=>({loadEditorialBlurb:jest.fn()}));
 jest.mock('../taste-vector',()=>({computeTasteVector:async()=>null}));
@@ -30,7 +32,7 @@ let tree:any;
 const text=()=>JSON.stringify(tree.toJSON());
 async function mount(){await act(async()=>{tree=create(<Screen/>);});}
 async function route(id:string){mockPlace=id;await act(async()=>tree.update(<Screen/>));}
-beforeEach(()=>{jest.clearAllMocks();mockPlace='A';mockFocused=true;(supabase.auth.getUser as jest.Mock).mockResolvedValue({data:{user:null},error:null});(loadEditorialBlurb as jest.Mock).mockResolvedValue(null);});
+beforeEach(()=>{jest.clearAllMocks();(saveVisit as jest.Mock).mockReset();mockPlace='A';mockFocused=true;(supabase.auth.getUser as jest.Mock).mockResolvedValue({data:{user:null},error:null});(loadEditorialBlurb as jest.Mock).mockResolvedValue(null);});
 afterEach(async()=>{jest.useRealTimers();jest.restoreAllMocks();if(tree)await act(async()=>tree.unmount());tree=null;});
 function replies(...results:any[]){const queue=[...results];(supabase.from as jest.Mock).mockImplementation(()=>{const q:any={select:()=>q,eq:()=>q,maybeSingle:()=>Promise.resolve(queue.shift())};return q;});}
 test('database error is retryable, not a missing-place claim',async()=>{replies({data:null,error:new Error('offline')});await mount();expect(tree.root.findAllByType(LoadError)).toHaveLength(1);expect(text()).not.toContain("We don't have this place");});
@@ -53,3 +55,12 @@ test('save confirmation timer is suppressed after navigation',async()=>{replies(
 test('current save confirms normally once and disables further saves',async()=>{replies({data:row('A'),error:null});(addToWishlist as jest.Mock).mockResolvedValue(undefined);jest.useFakeTimers();const alert=jest.spyOn(Alert,'alert');await mount();const save=savePress();await act(async()=>save());await act(async()=>save());expect(text()).toContain('"Saved"');await act(async()=>jest.runOnlyPendingTimers());expect(alert).toHaveBeenCalledTimes(1);expect(addToWishlist).toHaveBeenCalledTimes(1);});
 test('current failed save can be retried',async()=>{replies({data:row('A'),error:null});(addToWishlist as jest.Mock).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);jest.useFakeTimers();const alert=jest.spyOn(Alert,'alert');await mount();await act(async()=>savePress()());expect(alert).toHaveBeenCalledWith("Couldn't save",'offline');await act(async()=>savePress()());expect(addToWishlist).toHaveBeenCalledTimes(2);expect(text()).toContain('"Saved"');});
 test('new restaurant can save while previous restaurant write is still pending',async()=>{const pending=deferred();replies({data:row('A'),error:null},{data:row('B'),error:null});(addToWishlist as jest.Mock).mockReturnValueOnce(pending.promise).mockResolvedValueOnce(undefined);jest.useFakeTimers();jest.spyOn(Alert,'alert');await mount();await act(async()=>{void savePress()();});await route('B');await act(async()=>savePress()());expect(addToWishlist).toHaveBeenLastCalledWith('B',{source:'manual'});expect(text()).toContain('"Saved"');await act(async()=>pending.resolve(undefined));expect(text()).toContain('"Saved"');});
+
+const logPress=()=>tree.root.findAll((n:any)=>typeof n.props.onPress==='function' && nodeText(n)==="I've been here")[0].props.onPress;
+test('duplicate log taps issue one visit write',async()=>{const pending=deferred();replies({data:row('A'),error:null});(saveVisit as jest.Mock).mockReturnValue(pending.promise);await mount();const log=logPress();await act(async()=>{void log();void log();});expect(saveVisit).toHaveBeenCalledTimes(1);});
+test('old visit completion cannot refresh or confirm on a new restaurant',async()=>{const pending=deferred();replies({data:row('A'),error:null},{data:row('B'),error:null});(saveVisit as jest.Mock).mockReturnValue(pending.promise);const alert=jest.spyOn(Alert,'alert');await mount();await act(async()=>{void logPress()();});await route('B');const reads=(supabase.from as jest.Mock).mock.calls.length;await act(async()=>pending.resolve({id:'visit-A'}));expect(supabase.from).toHaveBeenCalledTimes(reads);expect(alert).not.toHaveBeenCalled();expect(text()).toContain('"B"');});
+test('retained visit handler from old restaurant cannot write',async()=>{replies({data:row('A'),error:null},{data:row('B'),error:null});await mount();const log=logPress();await route('B');await act(async()=>log());expect(saveVisit).not.toHaveBeenCalled();});
+test('new restaurant can log while old visit is pending',async()=>{const pending=deferred();replies({data:row('A'),error:null},{data:row('B'),error:null},{data:row('B'),error:null});(saveVisit as jest.Mock).mockReturnValueOnce(pending.promise).mockResolvedValueOnce({id:'visit-B'});jest.spyOn(Alert,'alert');await mount();await act(async()=>{void logPress()();});await route('B');await act(async()=>logPress()());expect(saveVisit).toHaveBeenLastCalledWith(expect.objectContaining({googlePlaceId:'B'}));});
+test('failed current visit can retry and confirm',async()=>{replies({data:row('A'),error:null},{data:row('A'),error:null});(saveVisit as jest.Mock).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({id:'visit-A'});const alert=jest.spyOn(Alert,'alert');await mount();await act(async()=>logPress()());expect(alert).toHaveBeenCalledWith("Couldn't add it",'offline');await act(async()=>logPress()());expect(saveVisit).toHaveBeenCalledTimes(2);expect(alert).toHaveBeenCalledWith('Logged',expect.any(String),expect.any(Array));});
+test('blurred visit completion does not refresh or show an alert',async()=>{const pending=deferred();replies({data:row('A'),error:null});(saveVisit as jest.Mock).mockReturnValue(pending.promise);const alert=jest.spyOn(Alert,'alert');await mount();await act(async()=>{void logPress()();});mockFocused=false;await act(async()=>tree.update(<Screen/>));await act(async()=>pending.resolve({id:'visit-A'}));expect(supabase.from).toHaveBeenCalledTimes(1);expect(alert).not.toHaveBeenCalled();});
+test('visit confirmation cannot navigate after leaving its restaurant',async()=>{replies({data:row('A'),error:null},{data:row('A'),error:null},{data:row('B'),error:null});(saveVisit as jest.Mock).mockResolvedValue({id:'visit-A'});const alert=jest.spyOn(Alert,'alert');await mount();await act(async()=>logPress()());const actions=alert.mock.calls.find(c=>c[0]==='Logged')?.[2];const open=actions?.find(a=>a.text==='Open it')?.onPress;expect(open).toBeDefined();await route('B');await act(async()=>open?.());expect(mockPush).not.toHaveBeenCalled();});

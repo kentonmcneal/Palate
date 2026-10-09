@@ -156,6 +156,8 @@ export default function RestaurantDetailScreen() {
   currentPlace.current = place_id;
   const loadState = useRef({ focused: false, busy: false, generation: 0 });
   const saveOperation = useRef<object | null>(null);
+  const logOperation = useRef<object | null>(null);
+  const focusGeneration = useRef(0);
   const renderedGeneration = loadState.current.generation;
   const load = useCallback(async () => {
     const state = loadState.current;
@@ -268,9 +270,13 @@ export default function RestaurantDetailScreen() {
   useFocusEffect(useCallback(() => {
     const state = loadState.current;
     state.focused = true;
+    focusGeneration.current++;
+    logOperation.current = null;
+    setLogging(false);
     void load();
     return () => {
       state.focused = false;
+      focusGeneration.current++;
       state.busy = false;
       state.generation++;
     };
@@ -286,7 +292,14 @@ export default function RestaurantDetailScreen() {
    * which is one tap further on and only for the people who need it.
    */
   async function logBeenHere() {
-    if (!restaurant || logging) return;
+    if (!restaurant || logging || logOperation.current || !loadState.current.focused ||
+      loadState.current.generation !== renderedGeneration || currentPlace.current !== place_id) return;
+    const operation = {};
+    const focus = focusGeneration.current;
+    const ownsScreen = () => loadState.current.focused &&
+      focusGeneration.current === focus && currentPlace.current === place_id;
+    const current = () => ownsScreen() && logOperation.current === operation;
+    logOperation.current = operation;
     setLogging(true);
     try {
       const saved = await saveVisit({
@@ -294,17 +307,22 @@ export default function RestaurantDetailScreen() {
         visitedAt: new Date(),
         source: "manual",
       });
+      if (!current()) return;
       void triggerHapticSuccess();
       await load();
+      if (!current()) return;
       Alert.alert(
         "Logged",
         "Added to your history. Tap the visit to change the date or rate it.",
-        [{ text: "Done" }, ...(saved?.id ? [{ text: "Open it", onPress: () => router.push(`/visit/${saved.id}`) }] : [])],
+        [{ text: "Done" }, ...(saved?.id ? [{ text: "Open it", onPress: () => { if (ownsScreen()) router.push(`/visit/${saved.id}`); } }] : [])],
       );
     } catch (e: any) {
-      Alert.alert("Couldn't add it", e?.message ?? "Try again.");
+      if (current()) Alert.alert("Couldn't add it", e?.message ?? "Try again.");
     } finally {
-      setLogging(false);
+      if (current()) {
+        logOperation.current = null;
+        setLogging(false);
+      }
     }
   }
 
