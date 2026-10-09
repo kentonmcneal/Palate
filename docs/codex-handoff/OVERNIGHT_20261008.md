@@ -47,3 +47,9 @@ Validation: all3 new mounted regressions failed before the fix and pass afterwar
 COMMITTED with this report: Visits reuses the existing account generation (as Add already does). Account rerenders remount visit state; reads require a current signed-in token; pending responses check that token before publishing. A→B, sign-out and A→B→A transitions invalidate old results even before the root rerender.
 
 Validation: five new mounted regressions failed before implementation. Four focused suites/68tests and TypeScript pass after it; no new auth subscription or extra auth/API call. Full-suite199/2452 evidence belongs to the preceding focus-ownership commit, not this follow-up. No deployment or device/account-live test. Already-visible state is cleared on the existing root account rerender; this patch does not introduce a synchronous global account subscription, change server authorization, or cancel dispatched transport reads.
+
+## October 9: vibrant Home and Discover presentation
+
+COMMITTED with this report: cream page ground, warmer readable neutrals, sunshine mastheads, tomato discovery heading and Home craving headline, 44-point add-visit control. Existing data, photo behavior, ranking, capture, history and social logic unchanged. New food accents separate from status colors. No service/API additions.
+
+RUN: TypeScript and full Jest199 suites passed (2457 passed,1 skipped). WORKING TREE then COMMITTED source validation only: native render/device not verified due unavailable local iOS build. HTML concept is not proof of native appearance. No EAS/backend deployment. Next: iPhone visual verification with existing real content, check food card hierarchy and empty/search states; batch approved release after validation. Prior code68c7c42 remains a rollback reference.

@@ -30,10 +30,10 @@ export const colors = {
   // Soft tint for selected chips / gentle accent surfaces.
   redTint: "#FDECEA",
   redTintBorder: "#F6D3CE",
-  ink: "#222222",     // near-black (Airbnb/OpenTable body ink)
-  paper: "#F6F6F6",   // light grey PAGE ground — cards sit on this as white
-  mute: "#717171",    // neutral grey secondary text
-  line: "#EBEBEB",    // hairline border, used sparingly (rely on shadow + space)
+  ink: "#30251F",     // warm espresso ink
+  paper: "#FFF9EE",   // warm cream ground for food and white cards
+  mute: "#716358",    // warm secondary text
+  line: "#EADFCF",    // warm hairline border
   inkDim: "#3A3A3A",
   faint: "#FFFFFF",   // white CARD surface — pops off the grey page
   // Tonal fill for controls that sit ON a white card. `faint` became pure
@@ -41,7 +41,7 @@ export const colors = {
   // buttons, the dismiss ✕, a saved Save — is white on white and reads as an
   // outline only. This is the ground those controls were drawn against. It is
   // a large part of what "aesthetically bland" actually looks like.
-  wash: "#F1F1F1",
+  wash: "#F6EDDD",
   // Live-status green. Used ONLY for "we have a real GPS fix" on the location
   // pill — a status light, never a brand accent. Muted enough to sit beside
   // the ember red without competing with it.
@@ -65,6 +65,15 @@ export const colors = {
 // Names kept rather than renamed to hex-accurate ones (nothing here is pine or
 // plum now) because they are referenced in a dozen components and a rename is
 // churn that would make this diff unreadable. The value is the decision.
+// Food accents approved October 9: keep status colors independent.
+export const foodColors = {
+  tomato: "#C93623",
+  cream: "#FFF9EE",
+  sunshine: "#FFE17D",
+  basil: "#D8EC8B",
+  basilInk: "#30401E",
+} as const;
+
 export const categoryColors = {
   terracotta: "#C2603A",  // the anchor
   saffron: "#D9873A",     // warm amber, still reads as gold on a star

@@ -1,3 +1,4 @@
+import { foodColors } from "../../theme";
 import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { View, StyleSheet, Pressable, RefreshControl, ActivityIndicator, Modal, type StyleProp, type ViewStyle } from "react-native";
 import { TextInput } from "../../components/TextInput";
@@ -532,7 +533,7 @@ export default function DiscoverTab() {
         }
       >
         <View style={styles.titleRow}>
-          <Text style={type.title}>Discover</Text>
+          <Text style={[type.display, { color: foodColors.tomato }]}>Discover</Text>
           <LocationPill />
         </View>
         <Spacer size={14} />
@@ -1103,7 +1104,7 @@ const styles = StyleSheet.create({
   },
 
   groupHead: { fontSize: 18, fontWeight: "800", color: colors.ink, letterSpacing: -0.3 },
-  titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  titleRow: { flexDirection: "row", flexWrap: "wrap", gap: 12, justifyContent: "space-between", alignItems: "center", backgroundColor: foodColors.sunshine, padding: spacing.lg, marginHorizontal: -spacing.lg, marginTop: -spacing.lg, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
 
   sortRow: { gap: 8, paddingRight: spacing.lg },
   sortChip: {

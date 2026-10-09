@@ -7,6 +7,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
 import { Wordmark } from "../../components/Logo";
+import { foodColors } from "../../theme";
 import { colors, categoryColors, spacing, type } from "../../theme";
 import { getCurrentLocation, logLocationEvent, requestForegroundPermission, classifyAccuracy } from "../../lib/location";
 import { nearbyRestaurants, type Restaurant } from "../../lib/places";
@@ -317,7 +318,8 @@ export default function Home() {
             want lines on Home, and a short warm bar above the heading does
             the same separating job while giving the page its first colour. */}
         <View style={styles.moodAccent} />
-        <Text style={styles.moodHead}>What are you in the mood for?</Text>
+        <Text style={styles.moodHead}>Follow your cravings.</Text>
+        <Text style={styles.moodIntro}>What are you in the mood for?</Text>
         {/* Directly under the question, above the chips and the picks, on the
             founder's call. It reads better than I expected: the heading asks
             what you fancy, and these are the answers a city is known for —
@@ -459,25 +461,32 @@ const styles = StyleSheet.create({
   // Straight off the scale. This carried its own fontSize 21 and lineHeight,
   // one point adrift of every other screen's title: the kind of drift nobody
   // can name and everybody can see.
-  moodHead: { ...type.title, color: colors.ink, marginBottom: 4 },
+  moodHead: { ...type.display, color: foodColors.tomato, marginBottom: 8 },
+  moodIntro: { ...type.body, color: colors.inkDim, marginBottom: 16 },
   palateRead: { ...type.small, marginBottom: 10, lineHeight: 18 },
   moodAccent: {
     width: 28, height: 3, borderRadius: 2,
-    backgroundColor: categoryColors.terracotta,
+    backgroundColor: foodColors.tomato,
     marginTop: spacing.lg, marginBottom: 10,
   },
   safe: { flex: 1, backgroundColor: colors.paper },
   container: { padding: spacing.lg, paddingBottom: 100 },
   header: {
-    marginBottom: spacing.xl,
+    marginHorizontal: -spacing.lg,
+    marginTop: -spacing.lg,
+    padding: spacing.lg,
+    backgroundColor: foodColors.sunshine,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    marginBottom: spacing.lg,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
   headerActions: { flexDirection: "row", alignItems: "center", gap: 10 },
   addBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: colors.ink,
+    width: 44, height: 44, borderRadius: 22,
+    backgroundColor: foodColors.tomato,
     alignItems: "center", justifyContent: "center",
   },
   addBtnText: { color: "#fff", fontSize: 24, fontWeight: "800", marginTop: -2 },
