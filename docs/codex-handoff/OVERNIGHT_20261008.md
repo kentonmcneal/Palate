@@ -81,3 +81,11 @@ RestaurantDetailScreen now mounts its stateful body by the existing account gene
 Eight new mounted scenarios failed before the fix; all32 detail tests and TypeScript pass afterward. Covers A-to-B, sign-out, A-to-B-to-A before rerender; replacement pending load; signed-out reads; retained Save/Log callbacks and pending completion feedback. This verifies UI lifetime, not cancellation of already-issued requests or server authorization. Visible state reset relies on the existing account-driven rerender, matching Visits; physical device transition not observed. Cuisine override/revert and admin blacklist mutation callback ownership are still separate work. No deployment or paid calls.
 
 Full mobile suite:200 suites passed,2485 tests passed,1 skipped.
+
+## Cuisine correction and revert ownership
+
+Cuisine edit/revert share an operation lock, require the initiating account via existing requireAccountWriteUser, and check route/focus/load generation before dispatch and after completion. Old picker/confirmation callbacks cannot write after navigation or account change. Revert now explicitly filters the initiating user_id as well as restaurant and field; the copy accurately says remove your correction. Thrown auth/network failures are caught and current failures release the lock for retry. A fresh detail load clears the picker/operation. No backend policy or dependency changes; already-issued writes are not cancelled.
+
+Six mounted scenarios failed before the fix and passed after: duplicate picks, auth/account race, late result replacing another restaurant, retained picker, stale revert confirmation, duplicate revert and own-user filter. Added handled write rejection/retry and mismatched authenticated-user tests. Existing Supabase upsert/delete docs reviewed; changelog markdown web fetch returned unsupported content type, no SDK feature/version change made. Only offline mocked writes; no production corrections/deletes or security-policy verification. Admin blacklist callback ownership remains separate. Full suite result follows.
+
+Full mobile suite completed:200 suites passed,2493 tests passed,1 skipped; TypeScript passed. Completion recorded October11 after interrupted session; repository HEAD unchanged at a9e3093 before this commit.

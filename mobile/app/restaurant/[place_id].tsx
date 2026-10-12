@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadError } from "../../components/LoadError";
 import { CuisinePicker } from "../../components/CuisinePicker";
 import { saveVisit } from "../../lib/visits";
-import { accountWriteSession, isAccountWriteSession, type AccountWriteSession } from "../../lib/account-write";
+import { accountWriteSession, isAccountWriteSession, requireAccountWriteUser, type AccountWriteSession } from "../../lib/account-write";
 import {
   View,
   StyleSheet,
@@ -167,6 +167,7 @@ function RestaurantDetailSession({ account }: { account: AccountWriteSession }) 
   const loadState = useRef({ focused: false, busy: false, generation: 0 });
   const saveOperation = useRef<object | null>(null);
   const logOperation = useRef<object | null>(null);
+  const cuisineOperation = useRef<object | null>(null);
   const focusGeneration = useRef(0);
   const renderedGeneration = loadState.current.generation;
   const load = useCallback(async () => {
@@ -183,6 +184,8 @@ function RestaurantDetailSession({ account }: { account: AccountWriteSession }) 
     setSaved(false);
     setSaving(false);
     saveOperation.current = null;
+    cuisineOperation.current = null;
+    setCuisinePickerOpen(false);
     setMyItems([]);
     setTopItems([]);
     setMatchScore(null);
@@ -336,61 +339,71 @@ function RestaurantDetailSession({ account }: { account: AccountWriteSession }) 
     }
   }
 
+  function ownsCuisineScreen() {
+    return isAccountWriteSession(account) && loadState.current.focused &&
+      loadState.current.generation === renderedGeneration && currentPlace.current === place_id;
+  }
+
   function reportWrongCuisine() {
-    if (!restaurant) return;
+    if (!restaurant || !ownsCuisineScreen() || cuisineOperation.current) return;
     setCuisinePickerOpen(true);
   }
 
   async function submitCuisineOverride(cuisine: string) {
+    if (!restaurant || !ownsCuisineScreen() || cuisineOperation.current) return;
+    const operation = {};
+    cuisineOperation.current = operation;
+    const current = () => ownsCuisineScreen() && cuisineOperation.current === operation;
     setCuisinePickerOpen(false);
-    if (!restaurant) return;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      Alert.alert("Sign in required", "Log in to submit a correction.");
-      return;
-    }
-    const { error } = await supabase
-      .from("restaurant_overrides")
-      .upsert(
-        {
-          restaurant_id: restaurant.id,
-          user_id: user.id,
-          field: "cuisine_type",
-          value: cuisine,
-        },
+    try {
+      const userId = await requireAccountWriteUser(account);
+      if (!current()) return;
+      const { error } = await supabase.from("restaurant_overrides").upsert(
+        { restaurant_id: restaurant.id, user_id: userId, field: "cuisine_type", value: cuisine },
         { onConflict: "restaurant_id,field,user_id" },
       );
-    if (error) {
-      Alert.alert("Couldn't update cuisine", humanizeSupabaseError(error));
-      return;
+      if (!current()) return;
+      if (error) throw error;
+      setRestaurant({ ...restaurant, cuisine_type: cuisine });
+      setCuisineOverridden(true);
+      void triggerHapticSuccess();
+    } catch (error: any) {
+      if (current()) Alert.alert("Couldn't update cuisine", humanizeSupabaseError(error));
+    } finally {
+      if (cuisineOperation.current === operation) cuisineOperation.current = null;
     }
-    // Optimistic local update so the screen reflects the change immediately.
-    setRestaurant({ ...restaurant, cuisine_type: cuisine });
-    setCuisineOverridden(true);
-    void triggerHapticSuccess();
   }
 
   function revertCuisineOverride() {
-    if (!restaurant) return;
+    if (!restaurant || !ownsCuisineScreen() || cuisineOperation.current) return;
     Alert.alert(
       "Revert cuisine?",
-      "This will restore the original algorithmic guess for this place.",
+      "Remove your cuisine correction for this place?",
       [
         { text: "Cancel", style: "cancel" },
         {
           text: "Revert",
           style: "destructive",
           onPress: async () => {
-            const { error } = await supabase
-              .from("restaurant_overrides")
-              .delete()
-              .eq("restaurant_id", restaurant.id)
-              .eq("field", "cuisine_type");
-            if (error) {
-              Alert.alert("Couldn't revert", humanizeSupabaseError(error));
-              return;
+            if (!ownsCuisineScreen() || cuisineOperation.current) return;
+            const operation = {};
+            cuisineOperation.current = operation;
+            const current = () => ownsCuisineScreen() && cuisineOperation.current === operation;
+            try {
+              const userId = await requireAccountWriteUser(account);
+              if (!current()) return;
+              const { error } = await supabase.from("restaurant_overrides").delete()
+                .eq("restaurant_id", restaurant.id)
+                .eq("field", "cuisine_type")
+                .eq("user_id", userId);
+              if (!current()) return;
+              if (error) throw error;
+              await load();
+            } catch (error: any) {
+              if (current()) Alert.alert("Couldn't revert", humanizeSupabaseError(error));
+            } finally {
+              if (cuisineOperation.current === operation) cuisineOperation.current = null;
             }
-            await load();
           },
         },
       ],
