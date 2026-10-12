@@ -162,3 +162,5 @@ Kept briefly so the next session can see what was just touched.
 | codex | `codex/handoff-priorities` | `mobile/app/restaurant/[place_id].tsx` `mobile/lib/__tests__/restaurant-loading-races.test.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-09T18:29:13.009347+00:00 | 2026-10-09T20:29:13.009347+00:00 | Restaurant detail account lifetime; offline only. |
 
 | codex | `codex/handoff-priorities` | `mobile/app/restaurant/[place_id].tsx` `mobile/lib/__tests__/restaurant-loading-races.test.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-09T19:38:23.036799+00:00 | 2026-10-09T21:38:23.036799+00:00 | Cuisine correction lifecycle; offline only. |
+
+| codex | `codex/handoff-priorities` | `mobile/app/restaurant/[place_id].tsx` `mobile/lib/__tests__/restaurant-loading-races.test.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-12T00:44:56.422156+00:00 | 2026-10-12T02:44:56.422156+00:00 | Admin confirmation UI lifetime; offline only. |

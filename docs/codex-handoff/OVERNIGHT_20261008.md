@@ -89,3 +89,9 @@ Cuisine edit/revert share an operation lock, require the initiating account via 
 Six mounted scenarios failed before the fix and passed after: duplicate picks, auth/account race, late result replacing another restaurant, retained picker, stale revert confirmation, duplicate revert and own-user filter. Added handled write rejection/retry and mismatched authenticated-user tests. Existing Supabase upsert/delete docs reviewed; changelog markdown web fetch returned unsupported content type, no SDK feature/version change made. Only offline mocked writes; no production corrections/deletes or security-policy verification. Admin blacklist callback ownership remains separate. Full suite result follows.
 
 Full mobile suite completed:200 suites passed,2493 tests passed,1 skipped; TypeScript passed. Completion recorded October11 after interrupted session; repository HEAD unchanged at a9e3093 before this commit.
+
+## Admin removal confirmation UI ownership — October11
+
+Admin remove confirmation now belongs to the initiating account, focused route and load generation. A synchronous operation token blocks duplicate/retained successful confirmations; current failures unlock for retry. Late results cannot alert, haptic or navigate on another restaurant. New detail loads clear the token. No changes to blacklistPlace RPC, backend authorization, or removal semantics; already-issued requests are not cancelled and this is not an audit of SDK credential resolution.
+
+Validation: four of five new mounted cases failed before the fix. All45 restaurant-detail tests and TypeScript pass afterward. Cases cover account/route departure, duplicate/retained confirmation, late navigation, and current failure/retry. Full200-suite result remains from4b8fcd1; not rerun for this narrow guarded UI handler. No live admin writes, deployment, paid API usage or physical-device claim.

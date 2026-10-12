@@ -136,38 +136,13 @@ function RestaurantDetailSession({ account }: { account: AccountWriteSession }) 
     return () => { alive = false; };
   }, [account]);
 
-  const handleBlacklist = useCallback(() => {
-    const r = restaurant;
-    if (!r) return;
-    Alert.alert(
-      "Remove from recommendations?",
-      `"${r.name}" will never be recommended again. This is enforced permanently, even after re-classification.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await blacklistPlace(r.google_place_id, true);
-              triggerHapticSuccess();
-              Alert.alert("Removed", `"${r.name}" is out of recommendations.`);
-              router.back();
-            } catch {
-              Alert.alert("Couldn't remove", "Try again in a moment.");
-            }
-          },
-        },
-      ],
-    );
-  }, [restaurant, router]);
-
   const currentPlace = useRef(place_id);
   currentPlace.current = place_id;
   const loadState = useRef({ focused: false, busy: false, generation: 0 });
   const saveOperation = useRef<object | null>(null);
   const logOperation = useRef<object | null>(null);
   const cuisineOperation = useRef<object | null>(null);
+  const blacklistOperation = useRef<object | null>(null);
   const focusGeneration = useRef(0);
   const renderedGeneration = loadState.current.generation;
   const load = useCallback(async () => {
@@ -185,6 +160,7 @@ function RestaurantDetailSession({ account }: { account: AccountWriteSession }) 
     setSaving(false);
     saveOperation.current = null;
     cuisineOperation.current = null;
+    blacklistOperation.current = null;
     setCuisinePickerOpen(false);
     setMyItems([]);
     setTopItems([]);
@@ -337,6 +313,42 @@ function RestaurantDetailSession({ account }: { account: AccountWriteSession }) 
         setLogging(false);
       }
     }
+  }
+
+  function handleBlacklist() {
+    const r = restaurant;
+    const ownsScreen = () => isAccountWriteSession(account) && loadState.current.focused &&
+      loadState.current.generation === renderedGeneration && currentPlace.current === place_id;
+    if (!r || !admin || !ownsScreen() || blacklistOperation.current) return;
+    Alert.alert(
+      "Remove from recommendations?",
+      `"${r.name}" will never be recommended again. This is enforced permanently, even after re-classification.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: async () => {
+            if (!ownsScreen() || blacklistOperation.current) return;
+            const operation = {};
+            blacklistOperation.current = operation;
+            const current = () => ownsScreen() && blacklistOperation.current === operation;
+            try {
+              await blacklistPlace(r.google_place_id, true);
+              if (!current()) return;
+              void triggerHapticSuccess();
+              Alert.alert("Removed", `"${r.name}" is out of recommendations.`);
+              router.back();
+            } catch {
+              if (current()) {
+                blacklistOperation.current = null;
+                Alert.alert("Couldn't remove", "Try again in a moment.");
+              }
+            }
+          },
+        },
+      ],
+    );
   }
 
   function ownsCuisineScreen() {

@@ -1,6 +1,7 @@
 import React from 'react';
 import {CuisinePicker} from '../../components/CuisinePicker';
 import {setUsernameGateAccount,__resetUsernameGate} from '../username-gate';
+import {isAdmin,blacklistPlace} from '../waitlist';
 import {Alert} from 'react-native';
 import {saveVisit} from '../visits';
 import {addToWishlist} from '../palate-insights';
@@ -10,8 +11,8 @@ import {loadEditorialBlurb} from '../restaurant-blurb';
 import {LoadError} from '../../components/LoadError';
 const {create,act}=require('react-test-renderer');
 let mockPlace='A',mockFocused=true;
-const mockPush=jest.fn();
-jest.mock('expo-router',()=>({useRouter:()=>({back:jest.fn(),push:mockPush}),useLocalSearchParams:()=>({place_id:mockPlace}),useFocusEffect:(f:any)=>require('react').useEffect(()=>mockFocused?f():undefined,[f,mockFocused])}));
+const mockPush=jest.fn(),mockBack=jest.fn();
+jest.mock('expo-router',()=>({useRouter:()=>({back:mockBack,push:mockPush}),useLocalSearchParams:()=>({place_id:mockPlace}),useFocusEffect:(f:any)=>require('react').useEffect(()=>mockFocused?f():undefined,[f,mockFocused])}));
 jest.mock('../supabase',()=>({supabase:{auth:{getUser:jest.fn()},from:jest.fn()}}));
 jest.mock('../restaurant-blurb',()=>({loadEditorialBlurb:jest.fn()}));
 jest.mock('../taste-vector',()=>({computeTasteVector:async()=>null}));
@@ -19,7 +20,7 @@ jest.mock('../personal-signal',()=>({loadPersonalSignal:async()=>null}));
 jest.mock('../recommendation',()=>({assembleGraph:jest.fn(),getCompatibility:jest.fn()}));
 jest.mock('../palate-insights',()=>({addToWishlist:jest.fn()}));
 jest.mock('../visits',()=>({saveVisit:jest.fn()}));
-jest.mock('../waitlist',()=>({isAdmin:async()=>false,blacklistPlace:jest.fn()}));
+jest.mock('../waitlist',()=>({isAdmin:jest.fn().mockResolvedValue(false),blacklistPlace:jest.fn()}));
 jest.mock('../haptics',()=>({triggerHapticSuccess:jest.fn()}));
 jest.mock('../maps',()=>({openInAppleMaps:jest.fn(),openInGoogleMaps:jest.fn()}));
 jest.mock('../recommendation-events',()=>({trackRecEvent:jest.fn(),recContextFor:jest.fn()}));
@@ -34,7 +35,7 @@ let tree:any;
 const text=()=>JSON.stringify(tree.toJSON());
 async function mount(){await act(async()=>{tree=create(<Screen/>);});}
 async function route(id:string){mockPlace=id;await act(async()=>tree.update(<Screen/>));}
-beforeEach(()=>{jest.clearAllMocks();__resetUsernameGate();setUsernameGateAccount("A");(saveVisit as jest.Mock).mockReset();(supabase.auth.getUser as jest.Mock).mockReset();mockPlace='A';mockFocused=true;(supabase.auth.getUser as jest.Mock).mockResolvedValue({data:{user:null},error:null});(loadEditorialBlurb as jest.Mock).mockResolvedValue(null);});
+beforeEach(()=>{jest.clearAllMocks();(isAdmin as jest.Mock).mockResolvedValue(false);(blacklistPlace as jest.Mock).mockReset();__resetUsernameGate();setUsernameGateAccount("A");(saveVisit as jest.Mock).mockReset();(supabase.auth.getUser as jest.Mock).mockReset();mockPlace='A';mockFocused=true;(supabase.auth.getUser as jest.Mock).mockResolvedValue({data:{user:null},error:null});(loadEditorialBlurb as jest.Mock).mockResolvedValue(null);});
 afterEach(async()=>{jest.useRealTimers();jest.restoreAllMocks();if(tree)await act(async()=>tree.unmount());tree=null;});
 function replies(...results:any[]){const queue=[...results];(supabase.from as jest.Mock).mockImplementation(()=>{const q:any={select:()=>q,eq:()=>q,maybeSingle:()=>Promise.resolve(queue.shift())};return q;});}
 test('database error is retryable, not a missing-place claim',async()=>{replies({data:null,error:new Error('offline')});await mount();expect(tree.root.findAllByType(LoadError)).toHaveLength(1);expect(text()).not.toContain("We don't have this place");});
@@ -88,3 +89,12 @@ test('retained cuisine revert confirmation cannot delete after account changes',
 test('cuisine revert filters by initiating user and ignores duplicate confirmation',async()=>{replies({data:corrected(),error:null},{data:row('A'),error:null});await mount();const pending=deferred(),writes=cuisineWrites(pending.promise);jest.spyOn(Alert,'alert');const revert=await revertConfirmation();actionAuth();await act(async()=>{void revert();void revert();});expect(writes.del).toHaveBeenCalledTimes(1);expect(writes.filters).toHaveBeenCalledWith('user_id','A');await act(async()=>pending.resolve({error:null}));});
 test('failed cuisine write is handled and releases lock for retry',async()=>{replies({data:row('A'),error:null});await mount();const writes=cuisineWrites(),alert=jest.spyOn(Alert,'alert');writes.upsert.mockRejectedValueOnce(new Error('network failed')).mockResolvedValueOnce({error:null});actionAuth();await act(async()=>pickCuisine()('Italian'));expect(alert).toHaveBeenCalledWith("Couldn't update cuisine",expect.stringContaining('Check your connection'));actionAuth();await act(async()=>pickCuisine()('Italian'));expect(writes.upsert).toHaveBeenCalledTimes(2);expect(text()).toContain('"Italian"');});
 test('cuisine correction refuses an authenticated user that differs from its account session',async()=>{replies({data:row('A'),error:null});await mount();const writes=cuisineWrites(),alert=jest.spyOn(Alert,'alert');(supabase.auth.getUser as jest.Mock).mockResolvedValueOnce({data:{user:{id:'B'}},error:null});await act(async()=>pickCuisine()('Italian'));expect(writes.upsert).not.toHaveBeenCalled();expect(alert).toHaveBeenCalledWith("Couldn't update cuisine",'Account changed. Please try again.');});
+
+async function adminDetail(...results:any[]){(isAdmin as jest.Mock).mockResolvedValue(true);replies(...results);jest.spyOn(Alert,'alert');await mount();}
+const removePress=()=>tree.root.findAll((n:any)=>typeof n.props.onPress==='function' && nodeText(n)==='Remove from recommendations (admin)')[0].props.onPress;
+async function removeConfirmation(){await act(async()=>removePress()());const calls=(Alert.alert as jest.Mock).mock.calls;return calls.filter((c:any)=>c[0]==='Remove from recommendations?').at(-1)[2].find((a:any)=>a.text==='Remove').onPress;}
+test('admin confirmation cannot remove after account changes',async()=>{await adminDetail({data:row('A'),error:null});const remove=await removeConfirmation();setUsernameGateAccount('B');await act(async()=>remove());expect(blacklistPlace).not.toHaveBeenCalled();});
+test('admin confirmation cannot remove after route changes',async()=>{await adminDetail({data:row('A'),error:null},{data:row('B'),error:null});const remove=await removeConfirmation();await route('B');await act(async()=>remove());expect(blacklistPlace).not.toHaveBeenCalled();});
+test('admin removal double confirmation writes once',async()=>{await adminDetail({data:row('A'),error:null});const pending=deferred();(blacklistPlace as jest.Mock).mockReturnValue(pending.promise);const remove=await removeConfirmation();await act(async()=>{void remove();void remove();});expect(blacklistPlace).toHaveBeenCalledTimes(1);await act(async()=>pending.resolve(undefined));expect(mockBack).toHaveBeenCalledTimes(1);await act(async()=>remove());expect(blacklistPlace).toHaveBeenCalledTimes(1);});
+test('late admin removal cannot navigate away from a new restaurant',async()=>{await adminDetail({data:row('A'),error:null},{data:row('B'),error:null});const pending=deferred();(blacklistPlace as jest.Mock).mockReturnValue(pending.promise);const remove=await removeConfirmation();await act(async()=>{void remove();});await route('B');await act(async()=>pending.resolve(undefined));expect(mockBack).not.toHaveBeenCalled();expect((Alert.alert as jest.Mock).mock.calls.some(c=>c[0]==='Removed')).toBe(false);});
+test('current admin failure retries and confirms once',async()=>{await adminDetail({data:row('A'),error:null});(blacklistPlace as jest.Mock).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);await act(async()=>(await removeConfirmation())());expect(Alert.alert).toHaveBeenCalledWith("Couldn't remove",'Try again in a moment.');await act(async()=>(await removeConfirmation())());expect(blacklistPlace).toHaveBeenCalledTimes(2);expect(mockBack).toHaveBeenCalledTimes(1);});
