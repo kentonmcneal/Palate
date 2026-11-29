@@ -38,7 +38,7 @@ import { supabase } from "../../lib/supabase";
 import { WhatArePalates } from "../../components/WhatArePalates";
 import { SharePalateCard, type ShareStat } from "../../components/SharePalateCard";
 import ViewShot, { captureRef } from "react-native-view-shot";
-import { generateInviteLink, inviteShareMessage } from "../../lib/referrals";
+import { prepareInviteMessage } from "../../lib/invite";
 
 // ============================================================================
 // Wrapped — REFLECTION ONLY. One job: tell me what kind of eater I am.
@@ -263,8 +263,8 @@ export default function WrappedTab() {
 
   async function inviteFriend() {
     try {
-      const link = await generateInviteLink();
-      await Share.share({ message: inviteShareMessage(link) });
+      const message = await prepareInviteMessage();
+      await Share.share({ message });
       void track("wrapped_invite_shared");
     } catch (e: any) {
       Alert.alert("Couldn't share", e.message ?? "Try again");

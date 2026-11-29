@@ -9,7 +9,7 @@ import { getEffectiveLocation } from "../../lib/browsing-location";
 import { getFriendProfileSnapshot } from "../../lib/profile";
 import { computePairCompatibility, type PairResult } from "../../lib/palate/pairCompatibility";
 import { captureError } from "../../lib/observability";
-import { generateInviteLink, inviteShareMessage } from "../../lib/referrals";
+import { prepareInviteMessage } from "../../lib/invite";
 
 export default function CompatibilityScreen() {
   const router = useRouter();
@@ -47,8 +47,8 @@ export default function CompatibilityScreen() {
 
   async function handleInvite() {
     try {
-      const link = await generateInviteLink();
-      await Share.share({ message: inviteShareMessage(link) });
+      const message = await prepareInviteMessage();
+      await Share.share({ message });
     } catch (e) {
       void captureError(e, { at: "compatibility:invite" });
     }

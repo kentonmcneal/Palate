@@ -14,7 +14,7 @@ import type { Restaurant } from "./places";
 import type { ResolvedVisit } from "./passive-pipeline";
 import { track } from "./analytics";
 import { captureError } from "./observability";
-import { recentlyPrompted, placeRefusals, shouldDemote } from "./visits";
+import { recentlyPrompted, placeRefusals, shouldDemote, saveVisit, recordPromptDecision } from "./visits";
 import {
   allowsRealtimePrompt, CONFIRM_CATEGORY, confirmParamsFor,
   scheduleDigest, DIGEST_NOTIF_ID_STORAGE_KEY,
@@ -23,7 +23,7 @@ import {
 export { CONFIRM_CATEGORY, confirmParamsFor } from "./passive-digest";
 import { serialize } from "./notification-dedupe";
 import { mirrorInbox, hydrateInboxIfEmpty } from "./passive-inbox-sync";
-import { accountWriteSession, assertAccountWriteSession } from "./account-write";
+import { accountWriteSession, assertAccountWriteSession, isAccountWriteSession, type AccountWriteSession } from "./account-write";
 import { INBOX_EXPIRY_HOURS } from "./passive-inbox-policy";
 
 // Quiet hours (local): default ~9pm–8am. Suppressed visits go to the inbox.
@@ -648,13 +648,16 @@ export async function notifyOrInbox(resolved: ResolvedVisit, dwellMin: number): 
 //
 // Two things follow from having no UI:
 //   • Failures are invisible. A dropped write would silently lose the visit,
-//     so anything that fails is queued and drained on next foreground.
-//   • Success is invisible too. saveVisit() is already idempotent inside its
-//     dedup window, so a replayed queue item can't double-log.
+//     so failed writes attempt to queue for the next foreground. Storage
+//     failure must be reported without claiming durable retry.
+//   • The client dedup window reduces duplicates but is not transactional.
+//     Durable encounter identity and account-owned replay remain necessary.
 
 const CONFIRM_QUEUE_KEY = "palate.passive.confirmQueue";
 
 export type QueuedAction = {
+  /** Missing on legacy rows: never infer ownership from the current login. */
+  ownerId?: string;
   kind: "confirm" | "decline";
   placeId: string;
   name: string;
@@ -663,20 +666,32 @@ export type QueuedAction = {
 };
 
 async function readQueue(): Promise<QueuedAction[]> {
-  try {
-    const raw = await AsyncStorage.getItem(CONFIRM_QUEUE_KEY);
-    return raw ? (JSON.parse(raw) as QueuedAction[]) : [];
-  } catch {
-    return [];
-  }
+  // Unavailable or corrupt storage is not an empty outbox. Never authorize an
+  // overwrite/drain from unknown contents.
+  const raw = await AsyncStorage.getItem(CONFIRM_QUEUE_KEY);
+  if (raw === null) return [];
+  const rows: unknown = JSON.parse(raw);
+  if (!Array.isArray(rows) || rows.some((a) =>
+    !a || typeof a !== "object" ||
+    (a.kind !== "confirm" && a.kind !== "decline") ||
+    typeof a.placeId !== "string" || !a.placeId.trim() ||
+    typeof a.name !== "string" ||
+    (a.ownerId !== undefined && (typeof a.ownerId !== "string" || !a.ownerId.trim())) ||
+    (a.inboxId !== undefined && (typeof a.inboxId !== "string" || !a.inboxId.trim())) ||
+    !Number.isFinite(a.queuedAt) || a.queuedAt <= 0
+  )) throw new Error("Pending confirmation storage is invalid.");
+  return rows as QueuedAction[];
 }
 
-async function enqueue(action: QueuedAction): Promise<void> {
+async function enqueue(action: QueuedAction, owner: AccountWriteSession): Promise<void> {
+  assertAccountWriteSession(owner);
   const q = await readQueue();
+  assertAccountWriteSession(owner);
   // Drop anything older than a day — a stale "I ate here" is worse than none.
-  const fresh = q.filter((a) => Date.now() - a.queuedAt < 24 * 3_600_000);
-  fresh.push(action);
+  const fresh = q.filter((a) => a.ownerId !== owner.accountId || Date.now() - a.queuedAt < 24 * 3_600_000);
+  fresh.push({ ...action, ownerId: owner.accountId! });
   await AsyncStorage.setItem(CONFIRM_QUEUE_KEY, JSON.stringify(fresh));
+  assertAccountWriteSession(owner);
 }
 
 /**
@@ -702,28 +717,39 @@ export async function stopOf(input: { inboxId?: string }): Promise<{ lat: number
 
 /**
  * Log a visit from a notification action, with no screen mounted.
- * Returns true when the write landed, false when it was queued for retry.
+ * Returns true when the write landed. False does not guarantee durable retry
+ * when storage itself is unavailable; report that failure separately.
  */
 export async function confirmVisitById(input: {
   placeId: string;
   name?: string;
   inboxId?: string;
 }): Promise<boolean> {
-  const { saveVisit, recordPromptDecision } = await import("./visits");
+  const owner = accountWriteSession();
+  if (!isAccountWriteSession(owner)) return false;
   try {
     await saveVisit({ googlePlaceId: input.placeId, source: "auto" });
-    await recordPromptDecision(input.placeId, "confirmed", await stopOf(input)).catch(() => {});
+    assertAccountWriteSession(owner);
+    const stop = await stopOf(input);
+    assertAccountWriteSession(owner);
+    await recordPromptDecision(input.placeId, "confirmed", stop).catch(() => {});
+    assertAccountWriteSession(owner);
     if (input.inboxId) await removeFromInbox(input.inboxId).catch(() => {});
+    assertAccountWriteSession(owner);
     void track("confirm_yes", { place_id: input.placeId, source: "notification_action" });
     return true;
   } catch {
-    await enqueue({
+    if (!isAccountWriteSession(owner)) return false;
+    try { await enqueue({
       kind: "confirm",
       placeId: input.placeId,
       name: input.name ?? "",
       inboxId: input.inboxId,
       queuedAt: Date.now(),
-    });
+    }, owner); } catch (error) {
+      void captureError(error, { at: "passive-confirm:queue-persist" });
+      return false;
+    }
     void track("confirm_action_queued", { place_id: input.placeId, kind: "confirm" });
     return false;
   }
@@ -736,39 +762,56 @@ export async function declineVisitById(input: {
   name?: string;
   inboxId?: string;
 }): Promise<boolean> {
-  const { recordPromptDecision } = await import("./visits");
+  const owner = accountWriteSession();
+  if (!isAccountWriteSession(owner)) return false;
   try {
-    await recordPromptDecision(input.placeId, "dismissed", await stopOf(input));
+    const stop = await stopOf(input);
+    assertAccountWriteSession(owner);
+    await recordPromptDecision(input.placeId, "dismissed", stop);
+    assertAccountWriteSession(owner);
     if (input.inboxId) await removeFromInbox(input.inboxId).catch(() => {});
+    assertAccountWriteSession(owner);
     void track("confirm_no", { place_id: input.placeId, source: "notification_action" });
     return true;
   } catch {
-    await enqueue({
+    if (!isAccountWriteSession(owner)) return false;
+    try { await enqueue({
       kind: "decline",
       placeId: input.placeId,
       name: input.name ?? "",
       inboxId: input.inboxId,
       queuedAt: Date.now(),
-    });
+    }, owner); } catch (error) {
+      void captureError(error, { at: "passive-confirm:queue-persist" });
+      return false;
+    }
     void track("confirm_action_queued", { place_id: input.placeId, kind: "decline" });
     return false;
   }
 }
 
-/** Replay queued actions. Safe to call on every foreground: saveVisit dedups
- *  server-side, so a double-drain cannot double-log. */
+/** Replay queued actions. The client dedup check is not transactional;
+ * concurrent drains and crash recovery still need durable per-action ownership. */
 export async function drainConfirmQueue(): Promise<number> {
-  const q = await readQueue();
+  const owner = accountWriteSession();
+  if (!isAccountWriteSession(owner)) return 0;
+  const all = await readQueue();
+  assertAccountWriteSession(owner);
+  const q = all.filter(a => a.ownerId === owner.accountId);
   if (q.length === 0) return 0;
-  await AsyncStorage.removeItem(CONFIRM_QUEUE_KEY);
+  // Preserve other owners and legacy rows whose owner cannot be established.
+  await AsyncStorage.setItem(CONFIRM_QUEUE_KEY, JSON.stringify(all.filter(a => a.ownerId !== owner.accountId)));
+  assertAccountWriteSession(owner);
 
   let done = 0;
   for (const a of q) {
+    assertAccountWriteSession(owner);
     const ok = a.kind === "confirm"
       ? await confirmVisitById({ placeId: a.placeId, name: a.name, inboxId: a.inboxId })
       : await declineVisitById({ placeId: a.placeId, name: a.name, inboxId: a.inboxId });
+    assertAccountWriteSession(owner);
     if (ok) done++;
-    // A failed replay re-queues itself inside confirm/declineVisitById.
+    // Failed replay attempts to requeue; storage failure is reported separately.
   }
   if (done > 0) void track("confirm_queue_drained", { count: done });
   return done;

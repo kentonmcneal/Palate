@@ -164,3 +164,33 @@ Kept briefly so the next session can see what was just touched.
 | codex | `codex/handoff-priorities` | `mobile/app/restaurant/[place_id].tsx` `mobile/lib/__tests__/restaurant-loading-races.test.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-09T19:38:23.036799+00:00 | 2026-10-09T21:38:23.036799+00:00 | Cuisine correction lifecycle; offline only. |
 
 | codex | `codex/handoff-priorities` | `mobile/app/restaurant/[place_id].tsx` `mobile/lib/__tests__/restaurant-loading-races.test.tsx` `docs/codex-handoff/OVERNIGHT_20261008.md` | 2026-10-12T00:44:56.422156+00:00 | 2026-10-12T02:44:56.422156+00:00 | Admin confirmation UI lifetime; offline only. |
+
+| codex | codex/handoff-priorities | mobile/lib/passive-digest.ts mobile/lib/__tests__/passive-digest.test.ts mobile/components/Button.tsx mobile/components/RecommendationsCard.tsx mobile/lib/next-step.ts mobile/lib/__tests__/next-step.test.ts docs/codex-handoff/RETENTION_20261017.md | 2026-10-18T04:46Z | 2026-10-18T06:46Z | First-use value, optional social activation, recommendation explanations and button accessibility. |
+
+| codex | codex/handoff-priorities | mobile/app/confirm-visit.tsx mobile/lib/__tests__/confirm-outcome-events.test.tsx docs/codex-handoff/RETENTION_20261017.md | 2026-10-18T05:31Z | 2026-10-18T07:31Z | Correct misleading correction/dismissal event semantics; parent sole integrator. |
+
+| codex | codex/handoff-priorities | mobile/lib/recommendation/explanations.ts mobile/lib/recommendation/__tests__/explanations.test.ts | 2026-10-18T05:34Z | 2026-10-18T07:34Z | Evidence-backed recommendation fallback language; independently reviewed. |
+
+| codex | codex/handoff-priorities | mobile/components/Impressions.tsx mobile/lib/__tests__/impression-native-ref.test.tsx mobile/lib/__tests__/no-new-dead-exports.test.ts | 2026-10-18T05:38Z | 2026-10-18T07:38Z | Native host reference correction for impression measurement; independent audit. |
+
+| codex | codex/handoff-priorities | mobile/components/Impressions.tsx mobile/lib/__tests__/impression-native-ref.test.tsx docs/codex-handoff/RETENTION_20261017.md | 2026-10-18T06:40Z | 2026-10-18T08:40Z | Foreground-only impression dwell and stale measurement protection. |
+
+| codex | codex/handoff-priorities | mobile/lib/invite.ts mobile/lib/referrals.ts mobile/components/InviteCard.tsx mobile/components/FirstVisitCelebration.tsx mobile/app/settings.tsx mobile/app/compatibility/* mobile/app/(tabs)/index.tsx mobile/app/(tabs)/wrapped.tsx mobile/lib/__tests__/invite-handoff.test.ts docs/codex-handoff/RETENTION_20261017.md | 2026-10-18T07:37Z | 2026-10-18T09:37Z | Reviewed mobile TestFlight/manual-code sharing repair with account-generation checks. |
+
+| codex | codex/handoff-priorities | mobile/app/confirm-visit.tsx mobile/lib/__tests__/confirm-outcome-events.test.tsx docs/codex-handoff/RETENTION_20261017.md | 2026-10-18T08:37Z | 2026-10-18T10:37Z | Prevent overlapping correction saves and duplicate learning evidence. |
+
+| codex | codex/handoff-priorities | mobile/lib/recommendation/explanations.ts mobile/lib/recommendation/__tests__/explanations.test.ts mobile/lib/__tests__/feedback-provenance.test.ts docs/codex-handoff/RETENTION_20261017.md | 2026-10-18T09:30Z | 2026-10-18T11:30Z | Truthful feedback provenance in recommendation explanations. |
+
+| codex | codex/handoff-priorities | mobile/lib/passive-pipeline.ts mobile/lib/__tests__/verified-familiarity.test.ts mobile/lib/__tests__/confirm-outcome-events.test.tsx mobile/lib/__tests__/impression-native-ref.test.tsx docs/codex-handoff/RETENTION_20261017.md | 2026-10-18T15:33Z | 2026-10-18T17:33Z | Verified location familiarity and targeted native test-mock repair. |
+
+| codex | codex/handoff-priorities | mobile/lib/visits.ts mobile/scripts/visit-write-account.test.cjs docs/codex-handoff/RETENTION_20261017.md | 2026-10-18T16:36Z | 2026-10-18T18:36Z | Bound visit dedup to same four-hour neighborhood before confirmation promotion. |
+
+| codex | codex/handoff-priorities | mobile/lib/confirmation-time.ts mobile/app/confirm-visit.tsx mobile/lib/__tests__/confirm-outcome-events.test.tsx docs/codex-handoff/RETENTION_20261017.md | 2026-10-18T17:49Z | 2026-10-18T19:49Z | Preserve stored encounter time in single confirmation and correction. |
+
+| codex | codex/handoff-priorities | mobile/app/confirm-multi.tsx mobile/lib/__tests__/confirm-multi-time.test.tsx docs/codex-handoff/RETENTION_20261017.md | 2026-10-18T22:32Z | 2026-10-19T00:32Z | Multi-confirm stored timestamps and partial retry integrity. |
+
+| codex | codex/handoff-priorities | mobile/lib/__tests__/local-refusals.test.ts | 2026-10-18T22:38Z | 2026-10-19T00:38Z | Adapt existing source wiring guard for account-checked stop variable; mounted test verifies coordinates. |
+
+| codex | codex/handoff-priorities | mobile/lib/passive-confirm.ts mobile/lib/__tests__/confirm-queue-storage.test.ts docs/codex-handoff/RETENTION_20261017.md | 2026-10-18T23:54Z | 2026-10-19T01:54Z | Strict queue read preserving unavailable/corrupt pending actions. |
+
+| codex | codex/handoff-priorities | mobile/lib/passive-confirm.ts mobile/lib/__tests__/confirm-queue-storage.test.ts docs/codex-handoff/RETENTION_20261017.md | 2026-10-19T00:54Z | 2026-10-19T02:54Z | Queue owner tagging and reject cross-account replay; legacy ownerless retained. |

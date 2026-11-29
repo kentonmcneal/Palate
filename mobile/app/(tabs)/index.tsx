@@ -19,7 +19,7 @@ import { cancelStreakReminder, notificationsGranted } from "../../lib/notificati
 import { refreshWrappedTease } from "../../lib/wrapped-tease";
 import { captureError } from "../../lib/observability";
 import { postMilestoneAndNotify } from "../../lib/feed";
-import { generateInviteLink } from "../../lib/referrals";
+import { prepareInviteMessage } from "../../lib/invite";
 import { analyzeWeeklyPalate, daysUntilSundayWrap, leaningPersonality, type PalateInsight } from "../../lib/palate-insights";
 import { isoWeekStart } from "../../lib/wrapped";
 import { Confetti } from "../../components/Confetti";
@@ -255,9 +255,9 @@ export default function Home() {
 
   async function shareStreak(days: number) {
     try {
-      const link = await generateInviteLink();
+      const message = await prepareInviteMessage(`${days} days straight logging visits on Palate 🔥 Think you can out-streak me?`);
       await Share.share({
-        message: `${days} days straight logging every meal on Palate 🔥 Think you can out-streak me?\n\n${link}`,
+        message,
       });
     } catch {
       // user cancelled or share unavailable — no-op

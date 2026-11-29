@@ -1,0 +1,40 @@
+# Palate is shelved
+
+Shelved 2026-11-29 in favour of Hosted (`../Hosted`). Nothing was deleted or
+turned off by shelving; this file records the state it was left in and what
+still costs money.
+
+## State of the repo when shelved
+
+- Checked-out branch: `codex/handoff-priorities` at `887b437`. It has **no
+  upstream** (never pushed) and **35 uncommitted files** (25 modified, 10
+  untracked), mostly under `mobile/`. This work exists only on this Mac.
+- `main` is 5 commits behind `origin/main`.
+- Other local branches: `sdk-upgrade`, `claude/surface-attempts`,
+  `codex/aesthetic-release-20261009` (the last two live in worktrees outside
+  this folder).
+
+## What is still running
+
+- TestFlight build is still installable through the public link.
+- Supabase project `oxzsspbojeyeelbjqjdx` is live on the Free plan, with
+  pg_cron jobs for pruning, snapshots and push.
+- Google spending policy was set to zero on 2026-10-07 (daily and monthly
+  caps both 0, AI scopes disabled, bulk review cron removed). Re-check before
+  trusting it; see `docs/codex-handoff/COST_OPTIMIZATION_20261007.md`.
+
+## Recurring costs (from the repo's own cost docs, not from invoices)
+
+| item | cost | to stop it |
+|---|---|---|
+| Expo / EAS Starter | $19/mo | downgrade to Free in expo.dev billing |
+| Apple Developer Program | $99/yr | needed by any iOS app, so keep if Hosted ships on iOS |
+| Domain `your-palate.com` | about $12/yr | turn off auto-renew at the registrar |
+| Google Cloud (Places) | $0 while caps stay at zero | disable the API key or unlink billing for a hard stop |
+| Supabase | $0 (Free) | pause the project; that also frees a slot for Hosted |
+| Vercel (landing) | $0 (Hobby) | nothing needed |
+| Resend, Sentry | free tiers | nothing needed |
+
+## To resume
+
+Start with `RESUME_HERE.md` and `FINISH_LINE.md`.

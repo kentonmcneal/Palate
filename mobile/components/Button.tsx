@@ -42,12 +42,15 @@ export function Button({
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: loading || disabled, busy: loading }}
       onPress={onPress}
       disabled={loading || disabled}
       style={({ pressed }) => [...style, pressed && { opacity: 0.85 }]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === "primary" ? "#fff" : colors.ink} />
+        <ActivityIndicator color={variant === "primary" || variant === "secondary" ? "#fff" : variant === "danger" ? colors.red : colors.ink} />
       ) : (
         <Text style={textStyle} maxFontSizeMultiplier={FONT_CAP.chrome}>{title}</Text>
       )}

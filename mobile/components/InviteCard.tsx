@@ -8,7 +8,7 @@ import { track } from "../lib/analytics";
 import { triggerHapticSelection, triggerHapticSuccess } from "../lib/haptics";
 import { followUser } from "../lib/friends";
 import {
-  inviteSummary, redeemInvite, shareText, joinedLine,
+  inviteSummary, redeemInvite, prepareInviteMessage, joinedLine,
   type InviteSummary,
 } from "../lib/invite";
 
@@ -45,7 +45,8 @@ export function InviteCard({ displayName }: { displayName?: string | null }) {
     void triggerHapticSelection();
     void track("invite_shared", { joined: summary.joined });
     try {
-      await Share.share({ message: shareText(summary.code, displayName) });
+      const message = await prepareInviteMessage();
+      await Share.share({ message });
     } catch {
       // The sheet was dismissed. Not an error, and not worth a dialog.
     }

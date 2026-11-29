@@ -28,7 +28,8 @@ import {
 } from "../lib/notification-schedule";
 import { readFriendActivityPushEnabled, setFriendActivityPushEnabled } from "../lib/friend-push";
 
-import { generateInviteLink, inviteShareMessage, getMyReferralCount } from "../lib/referrals";
+import { getMyReferralCount } from "../lib/referrals";
+import { prepareInviteMessage } from "../lib/invite";
 import { GmailImportCard } from "../components/GmailImportCard";
 import { ForwardReceiptsCard } from "../components/ForwardReceiptsCard";
 import { FORWARDING_LIVE } from "../lib/receipt-forwarding";
@@ -65,11 +66,10 @@ export default function Settings() {
 
   async function inviteFriends() {
     try {
-      const link = await generateInviteLink();
+      const message = await prepareInviteMessage();
       await Share.share({
         title: "Palate",
-        message: inviteShareMessage(link),
-        url: link,
+        message,
       });
     } catch {
       // user cancelled — silent
@@ -238,8 +238,8 @@ export default function Settings() {
           />
           <Note>
             {referralCount > 0
-              ? `${referralCount} ${referralCount === 1 ? "person has" : "people have"} signed up from your invites. Your invite link auto-credits when they join.`
-              : "Send a personal invite link. We'll credit you when they sign up."}
+              ? `${referralCount} ${referralCount === 1 ? "person has" : "people have"} signed up through your previous invite links. New invites use optional codes entered in Profile; that activity is shown on your Profile.`
+              : "Send a TestFlight invite and an optional code they can enter in Profile."}
           </Note>
         </Section>
 

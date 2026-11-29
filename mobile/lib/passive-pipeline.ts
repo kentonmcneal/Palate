@@ -420,7 +420,7 @@ function mealFitBoost(place: Restaurant, window: MealWindow): number {
 }
 
 /**
- * Which of these places the user has already logged. Scoped to the candidate
+ * Which of these places has user-confirmed visit history. Scoped to the candidate
  * ids so it stays a small query, and failure-tolerant: losing this signal
  * should degrade ranking, never drop a detected visit.
  */
@@ -446,6 +446,8 @@ async function visitedPlaceIdsAmong(placeIds: string[]): Promise<Set<string>> {
       .from("visits")
       .select("restaurant_id")
       .eq("user_id", user.id)
+      // Imported receipts can be marked manual without confirming presence.
+      .eq("confirmed_by_user", true)
       .in("restaurant_id", rows.map((r) => r.id));
 
     const out = new Set<string>();

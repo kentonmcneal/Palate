@@ -1,38 +1,6 @@
-// ============================================================================
-// next-step.ts — the ONE thing to do next, and nothing else.
-// ----------------------------------------------------------------------------
-// The activation funnel, measured on 2026-09-02:
-//
-//   signed in 10 -> started onboarding 6 -> finished 4 -> granted location 3
-//   -> ever detected 1
-//
-// Two of thirteen accounts have ever logged a visit. The drop is not at the
-// end, it is at onboarding -> location, and everything downstream of it is
-// empty shelves: a recommendation rail with nothing to recommend from, a
-// Wrapped with nothing to wrap, a People directory of strangers with no data.
-//
-// The old empty state offered three CTAs of equal weight. Three equal choices
-// is a menu, and a menu asks the user to diagnose their own account. This
-// picks one, in the order that actually unblocks things:
-//
-//   1. REVIEW A CONNECTED MAILBOX, because that is the most wasteful state the
-//      app can be in — the hard permission ask already granted, nothing come
-//      of it. Finishing started work beats starting new work.
-//   2. LOCATION, because passive capture is the entire product thesis and
-//      nothing downstream works without it.
-//   3. CONNECT EMAIL, the only thing that fills a cold account with real
-//      history rather than asking someone to type it.
-//   4. LOG ONE by hand — the Beli move, and deliberately last. Making people
-//      hand-enter their history is the labour our whole approach exists to
-//      avoid, so we ask for it only when the automatic routes are exhausted.
-//   5. FIND A FRIEND, once there is something on the account worth showing.
-//
-// Pure and exhaustively tested, because this is the screen most likely to be
-// somebody's entire impression of the app.
-// ============================================================================
-
-import { GMAIL_OAUTH_ENABLED } from "./gmail-gate";
-import { FORWARDING_LIVE } from "./receipt-forwarding";
+// One next action for Home. Finish an existing import first, then give a new
+// account something useful to do before asking for background permissions.
+// Social discovery stays available in People; it is not an activation gate.
 
 export type ActivationState = {
   /** "Always" location — what passive capture actually needs. */
@@ -77,6 +45,18 @@ export function nextStep(s: ActivationState): NextStep | null {
     };
   }
 
+  // An immediate, voluntary taste signal beats waiting for a future detection.
+  // This uses the existing visit flow; it does not invent a rating or visit.
+  if (s.visitCount === 0) {
+    return {
+      key: "log_one",
+      title: "Start with a place you enjoyed",
+      body: "Add a restaurant you've been to and rate it if you'd like. Your history helps shape your picks. No friends or background location needed to start.",
+      cta: "Add your first visit",
+      route: "/(tabs)/add",
+    };
+  }
+
   // The thesis. Without background location Palate is a worse Beli — a place
   // to type in restaurants by hand.
   if (!s.locationAlways) {
@@ -105,67 +85,10 @@ export function nextStep(s: ActivationState): NextStep | null {
   if (s.locationAlways && !s.notificationsGranted) {
     return {
       key: "notifications",
-      title: "Palate is noticing your meals. Let it ask.",
-      body: "It spotted where you ate today and has no way to check. One message in the evening, and you confirm the whole day in a couple of taps.",
+      title: "Get a reminder to review possible visits",
+      body: "When possible visits are found, an evening reminder can help you review them. You choose which visits to confirm; some stops may be missed.",
       cta: "Turn on notifications",
       route: "/notifications-intro",
-    };
-  }
-
-  // Cold start. The account works but has nothing in it yet.
-  //
-  // This used to say "Scan my email" and open the Gmail OAuth flow. That flow
-  // asked for a RESTRICTED Google scope, so the step's actual outcome was a
-  // full-page "Google hasn't verified this app" warning — a cold-start
-  // instruction that ends in a security warning is worse than no instruction.
-  //
-  // Forwarding reaches the same destination with none of that, so the step
-  // survives; only the promise changed. GMAIL_OAUTH_ENABLED is still read here
-  // so that turning OAuth back on restores the stronger wording rather than
-  // leaving a stale one behind.
-  //
-  // The import_review branch above is deliberately NOT gated: an account that
-  // connected before the gate still has mail waiting, and abandoning it there
-  // is exactly the wasteful state that branch exists to prevent.
-  // Gated on BOTH import paths, not just Gmail.
-  //
-  // This checked GMAIL_OAUTH_ENABLED and offered "Get my forwarding address"
-  // when it was false — but forwarding is behind FORWARDING_LIVE, which is
-  // also false, so the CTA promised an address and landed on a screen with an
-  // apology and no control. The guard already existed one file over in
-  // settings.tsx; it was never carried here.
-  if (s.visitCount === 0 && !s.gmailConnected && (GMAIL_OAUTH_ENABLED || FORWARDING_LIVE)) {
-    return {
-      key: GMAIL_OAUTH_ENABLED ? "gmail" : "forward_receipts",
-      title: "Start from what you've already eaten",
-      body: GMAIL_OAUTH_ENABLED
-        ? "Reservation and delivery confirmations in your email become visits. You'll see everything we find before anything is saved."
-        : "Forward one reservation or delivery confirmation and it becomes a visit. Nothing is saved until you've looked at it.",
-      cta: GMAIL_OAUTH_ENABLED ? "Scan my email" : "Get my forwarding address",
-      route: "/import-email",
-    };
-  }
-
-  // Last resort, and only when the automatic routes have produced nothing.
-  if (s.visitCount === 0) {
-    return {
-      key: "log_one",
-      title: "Log one meal",
-      body: "One is enough to start. After that Palate mostly does this on its own.",
-      cta: "Add a visit",
-      route: "/(tabs)/add",
-    };
-  }
-
-  // Only worth asking once the profile has something on it. Inviting people to
-  // an empty account is how a social feature dies on its first impression.
-  if (s.friendCount === 0 && s.visitCount >= 3) {
-    return {
-      key: "friends",
-      title: "Follow someone who eats like you",
-      body: "The feed and the group picks both need one other person before they do anything. No request to send, just follow.",
-      cta: "Browse people",
-      route: "/people",
     };
   }
 

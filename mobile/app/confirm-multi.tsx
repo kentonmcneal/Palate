@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { View, StyleSheet, Alert, ScrollView, Pressable } from "react-native";
 import { Text } from "../components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,6 +7,8 @@ import { Button, Spacer } from "../components/Button";
 import { colors, spacing, type, radius } from "../theme";
 import { saveVisit, recordPromptDecision } from "../lib/visits";
 import { track } from "../lib/analytics";
+import { confirmationTime } from "../lib/confirmation-time";
+import { accountWriteSession, assertAccountWriteSession } from "../lib/account-write";
 import { removeFromInbox , stopOf } from "../lib/passive-confirm";
 import { triggerHapticSelection, triggerHapticSuccess } from "../lib/haptics";
 import { VisitCelebration } from "../components/VisitCelebration";
@@ -27,6 +29,10 @@ import type { Restaurant } from "../lib/places";
 
 export default function ConfirmMulti() {
   const router = useRouter();
+  const owner = useRef(accountWriteSession()).current;
+  const saving = useRef(false);
+  const saved = useRef(new Set<string>());
+  const times = useRef(new Map<string, Date>());
   const params = useLocalSearchParams<{
     place_id: string;
     name: string;
@@ -66,6 +72,7 @@ export default function ConfirmMulti() {
   };
 
   function toggle(id: string) {
+    if (saving.current || saved.current.has(id)) return;
     void triggerHapticSelection();
     setChecked((prev) => {
       const next = new Set(prev);
@@ -80,14 +87,34 @@ export default function ConfirmMulti() {
   }
 
   async function save() {
-    if (checked.size === 0) return;
+    if (checked.size === 0 || saving.current) return;
+    saving.current = true;
     setBusy(true);
     try {
+      assertAccountWriteSession(owner);
+      // Validate the entire selection before the first write. Keep these facts
+      // across partial retries so an inbox change cannot move the visit time.
+      for (const id of checked) {
+        if (!times.current.has(id)) {
+          const at = params.inbox_id
+            ? await confirmationTime(params.inbox_id, params.place_id, id, owner)
+            : new Date();
+          assertAccountWriteSession(owner);
+          times.current.set(id, at);
+        }
+      }
       // Each checked place is its own visit — a food-hall trip really is two
       // visits when you ate at two counters.
       for (const id of checked) {
-        await saveVisit({ googlePlaceId: id, source: "auto" });
-        await recordPromptDecision(id, "confirmed", await stopOf({ inboxId: params.inbox_id })).catch(() => {});
+        if (saved.current.has(id)) continue;
+        assertAccountWriteSession(owner);
+        await saveVisit({ googlePlaceId: id, source: "auto", visitedAt: times.current.get(id) });
+        saved.current.add(id);
+        assertAccountWriteSession(owner);
+        const stop = await stopOf({ inboxId: params.inbox_id });
+        assertAccountWriteSession(owner);
+        await recordPromptDecision(id, "confirmed", stop).catch(() => {});
+        assertAccountWriteSession(owner);
       }
       // Deliberately records NOTHING for the unchecked places.
       //
@@ -115,11 +142,14 @@ export default function ConfirmMulti() {
       setTimeout(() => router.back(), 900);
     } catch (e: any) {
       Alert.alert("Couldn't save", e?.message ?? "Try again");
+      saving.current = false;
       setBusy(false);
     }
   }
 
   async function noneOfThese() {
+    if (saving.current || saved.current.size > 0) return;
+    saving.current = true;
     setBusy(true);
     // Only the place the prompt was actually ABOUT gets the dismissal. The
     // alternates were options we offered, not places the user rejected, and a
@@ -155,10 +185,11 @@ export default function ConfirmMulti() {
           return (
             <Pressable
               key={o.google_place_id}
+              disabled={busy || saved.current.has(o.google_place_id)}
               onPress={() => toggle(o.google_place_id)}
               style={[styles.row, on && styles.rowOn]}
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
+              accessibilityState={{ checked: on, disabled: busy || saved.current.has(o.google_place_id) }}
               accessibilityLabel={o.name}
             >
               <View style={[styles.box, on && styles.boxOn]}>
@@ -166,6 +197,7 @@ export default function ConfirmMulti() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.rowName, on && styles.rowNameOn]} numberOfLines={2}>{o.name}</Text>
+                {saved.current.has(o.google_place_id) && <Text style={type.small}>Saved</Text>}
                 {!!o.address && <Text style={type.small} numberOfLines={1}>{o.address}</Text>}
               </View>
             </Pressable>
@@ -177,16 +209,17 @@ export default function ConfirmMulti() {
           title={checked.size > 1 ? `Log ${checked.size} visits` : "Log visit"}
           onPress={save}
           loading={busy}
-          disabled={checked.size === 0}
+          disabled={checked.size === 0 || busy}
         />
         <Spacer />
         <Button
           title="Add another place"
           variant="ghost"
-          onPress={() => router.replace("/(tabs)/add")}
+          disabled={busy}
+          onPress={() => { if (!saving.current) router.replace("/(tabs)/add"); }}
         />
         <Spacer />
-        <Button title="None of these" variant="ghost" onPress={noneOfThese} />
+        <Button title="None of these" variant="ghost" disabled={busy || saved.current.size > 0} onPress={noneOfThese} />
       </ScrollView>
       <VisitCelebration fire={burst} />
     </SafeAreaView>

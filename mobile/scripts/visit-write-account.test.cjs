@@ -21,7 +21,7 @@ function harness(config={}) {
   let current='A', inserts=0, authCalls=0, ready=false;
   const calls=[], effects=[], stages=[];
   async function step(stage) { stages.push(stage); if (config.pause===stage) { entered.resolve(); await released.promise; } }
-  const row = { id:'visit-A', user_id:'A', restaurant_id:'restaurant', is_public:config.public!==false };
+  const row = { visited_at:config.existingAt || '2026-09-20T12:00:00Z', id:'visit-A', user_id:'A', restaurant_id:'restaurant', is_public:config.public!==false };
   const client=createClient('https://synthetic.invalid','synthetic-key',{
     accessToken: async()=> { if(ready) await step(`sdk:${++authCalls}`); return `token-${current}`; },
     global:{fetch:async(input,init)=>{
@@ -37,7 +37,8 @@ function harness(config={}) {
       if(error && method==='HEAD') return new Response(null,{status:400});
       if(error) return new Response(JSON.stringify({message:config.fallback&&stage==='insert'?'column local_date does not exist':`failed ${stage}`,code:'TEST'}),{status:400});
       if(method==='HEAD') return new Response(null,{status:200,headers:config.missingCount?{}:{'content-range':`0-0/${config.countValue ?? 3}`} });
-      const data=stage==='dedup'?(config.existing?[row]:[]):stage==='feedLookup'?[{name:'synthetic venue',cuisine_type:'coffee',neighborhood:'synthetic'}]:stage==='insert'||stage==='fallback'?row:stage==='feedInsert'?{id:'feed'}:null;
+      const matchesTime=url.searchParams.getAll('visited_at').every(filter=> { const at=Date.parse(row.visited_at), bound=Date.parse(filter.slice(4)); return filter.startsWith('gte.') ? at>=bound : filter.startsWith('lte.') ? at<=bound : true; });
+      const data=stage==='dedup'?(config.existing&&matchesTime?[row]:[]):stage==='feedLookup'?[{name:'synthetic venue',cuisine_type:'coffee',neighborhood:'synthetic'}]:stage==='insert'||stage==='fallback'?row:stage==='feedInsert'?{id:'feed'}:null;
       return new Response(data===null?'':JSON.stringify(data),{status:data===null?201:200});
     }},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
   });
@@ -174,4 +175,21 @@ for(const transition of ['A-B','A-B-A'])for(const existing of [false,true]) {
 test('verified zero count permits a real first visit',async()=>{
   const h=harness({countValue:0});const saved=await h.save();await flush();
   assert.equal(saved.totalVisits,1);assert.equal(saved.isFirstVisit,true);pinned(h);
+});
+
+for(const [at,dedup] of [
+ ['2026-09-21T12:00:00Z',false],
+ ['2026-09-20T16:00:00.001Z',false],
+ ['2026-09-20T16:00:00Z',true],
+ ['2026-09-20T08:00:00Z',true],
+ ['2026-09-20T07:59:59.999Z',false],
+]) test(`dedup uses bounded four-hour neighborhood: ${at}`,async()=>{
+ const h=harness({existing:true,existingAt:at});
+ const result=await h.save();
+ assert.equal(h.calls.some(c=>c.stage==='insert'),!dedup);
+ if(dedup)assert.equal(result.isFirstVisit,false);
+ const request=h.calls.find(c=>c.stage==='dedup');
+ const params=new URLSearchParams(request.query);
+ assert.equal(params.get('user_id'),'eq.A');
+ assert.equal(params.get('restaurant_id'),'eq.restaurant');
 });

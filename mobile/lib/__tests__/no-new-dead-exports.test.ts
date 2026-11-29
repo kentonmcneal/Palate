@@ -27,7 +27,6 @@ import path from "path";
 const ROOT = path.resolve(__dirname, "..", "..");
 
 const KNOWN_DEAD = [
-  "components/Impressions.tsx:resetImpressionsForTest",
   "components/Shimmer.tsx:ListSkeleton",
   "lib/browsing-location.ts:getBrowsingCity",
   "lib/feed.ts:postMilestone",

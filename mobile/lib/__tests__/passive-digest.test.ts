@@ -1,5 +1,5 @@
 import {
-  buildDigest, bandFor, entriesForDigest, isDigestWorthSending,
+  buildDigest, bandFor, confirmParamsFor, entriesForDigest, isDigestWorthSending,
   digestNotificationBody, digestNotificationTitle, isLowOnlyDigest, allowsRealtimePrompt,
 } from "../passive-digest";
 import type { InboxEntry } from "../passive-confirm";
@@ -244,5 +244,15 @@ describe("notification vs screen", () => {
     const answerable = onScreen.high.length + onScreen.medium.length + onScreen.low.length;
     expect(answerable).toBeGreaterThanOrEqual(promised);
     expect(onScreen.total).toBe(3);
+  });
+});
+
+describe("confirmation route confidence", () => {
+  it("does not turn unknown confidence into high confidence", () => {
+    expect(confirmParamsFor(entry({ id: "unknown", detectedAt: at(12) })).confidence).toBe("medium");
+  });
+  it("carries derived and explicitly demoted bands consistently", () => {
+    expect(confirmParamsFor(entry({ id: "low", detectedAt: at(12), confidence: 0.2 })).confidence).toBe("low");
+    expect(confirmParamsFor(entry({ id: "demoted", detectedAt: at(12), confidence: 0.99, confidenceBand: "medium" })).confidence).toBe("medium");
   });
 });

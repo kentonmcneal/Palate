@@ -68,7 +68,7 @@ export function confirmParamsFor(entry: InboxEntry) {
     name: entry.name,
     address: entry.address,
     alternates: JSON.stringify(entry.alternates),
-    confidence: (entry.confidenceBand ?? "high") as "high" | "medium" | "low",
+    confidence: bandFor(entry),
     inbox_id: entry.id,
     // Threaded through so the outcome event can report what the detection
     // looked like. Strings: expo-router params are strings either way.

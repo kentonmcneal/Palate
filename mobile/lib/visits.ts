@@ -111,7 +111,7 @@ export function rewardCopy(totalVisits: number): { title: string; message: strin
   };
 }
 
-// How long after a visit to the same restaurant counts as the "same session"
+// Maximum time separation at the same restaurant treated as the "same session"
 // rather than a new visit. Stops double-logging when a user taps Save twice
 // or auto-detect re-fires within the same meal.
 const VISIT_DEDUP_WINDOW_HOURS = 4;
@@ -143,12 +143,15 @@ export async function saveVisit(opts: {
   // Dedup: if the user already logged this restaurant within the window,
   // return that existing row instead of creating a duplicate.
   const dedupCutoff = new Date(visitedAt.getTime() - VISIT_DEDUP_WINDOW_HOURS * 3_600_000);
+  const dedupEnd = new Date(visitedAt.getTime() + VISIT_DEDUP_WINDOW_HOURS * 3_600_000);
   const { data: existing, error: dedupError } = await supabase
     .from("visits")
     .select("*")
     .eq("user_id", userId)
     .eq("restaurant_id", restaurantId)
     .gte("visited_at", dedupCutoff.toISOString())
+    // Backdated visits must not match an unrelated visit days later.
+    .lte("visited_at", dedupEnd.toISOString())
     .order("visited_at", { ascending: false })
     .limit(1)
     .maybeSingle().setHeader("Authorization", authorization);

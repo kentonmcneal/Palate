@@ -3,7 +3,7 @@ import { Modal, View, StyleSheet, Pressable, Animated, Easing, Share } from "rea
 import { Text } from "./Text";
 import { colors, spacing, type } from "../theme";
 import { Confetti } from "./Confetti";
-import { generateInviteLink } from "../lib/referrals";
+import { prepareInviteMessage } from "../lib/invite";
 import { requestFullNotificationPermission } from "../lib/notifications";
 
 type Props = {
@@ -66,9 +66,9 @@ export function FirstVisitCelebration({ visible, restaurantName, onDismiss }: Pr
 
   async function handleShare() {
     try {
-      const link = await generateInviteLink();
+      const message = await prepareInviteMessage("Just logged my first visit on Palate 🍴 It builds your taste identity from where you actually eat. Join me and compare palates.");
       await Share.share({
-        message: `Just logged my first visit on Palate 🍴 It builds your taste identity from where you actually eat. Add me and compare palates:\n\n${link}`,
+        message,
       });
     } catch {
       // user cancelled or share unavailable — no-op

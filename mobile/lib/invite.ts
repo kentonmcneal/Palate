@@ -14,6 +14,7 @@
 
 import { supabase } from "./supabase";
 import { track } from "./analytics";
+import { usernameGateSession, isUsernameGateSession } from "./username-gate";
 
 /** Where a person without the app is sent. External TestFlight group. */
 export const INVITE_URL = "https://testflight.apple.com/join/GYadZcZw";
@@ -89,8 +90,7 @@ export function shareText(code: string, displayName?: string | null): string {
   return [
     `${who} Palate, which quietly notices the restaurants you go to and learns what you actually like.`,
     "",
-    `Invite code: ${code}`,
-    INVITE_URL,
+    inviteInstructions(code),
   ].join("\n");
 }
 
@@ -99,4 +99,36 @@ export function shareText(code: string, displayName?: string | null): string {
 export function joinedLine(joined: number): string | null {
   if (!Number.isFinite(joined) || joined <= 0) return null;
   return `${joined} ${joined === 1 ? "person has" : "people have"} joined with your code`;
+}
+
+/** The beta install handoff is explicit; TestFlight does not carry a referral. */
+function inviteInstructions(code?: string | null): string {
+  return [
+    `Install Palate for iPhone through TestFlight: ${INVITE_URL}`,
+    ...(code ? [
+      `Invite code: ${code}`,
+      'After signing in, open Profile and tap "Someone invite you? Enter their code" to enter this code.',
+    ] : []),
+    'An invite code is optional. You can use Palate without one.',
+  ].join("\n");
+}
+
+/** Prepare text only. The caller decides whether to open a share sheet. */
+export async function prepareInviteMessage(
+  opening = "I've been tracking where I eat on Palate. Join me and compare palates.",
+): Promise<string> {
+  const owner = usernameGateSession();
+  let code: string | null = null;
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user && owner.accountId === user.id && isUsernameGateSession(owner)) {
+      const summary = await inviteSummary();
+      // Do not share the previous account's code if auth changed during the RPC.
+      const { data: { user: current } } = await supabase.auth.getUser();
+      if (current?.id === user.id && isUsernameGateSession(owner)) code = summary?.code ?? null;
+    }
+  } catch {
+    // Installation still works when referral lookup is unavailable.
+  }
+  return `${opening}\n\n${inviteInstructions(code)}`;
 }

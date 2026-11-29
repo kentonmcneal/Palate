@@ -78,7 +78,9 @@ describe("the wiring that makes it live rather than dead", () => {
       const decisions = src.match(/recordPromptDecision\(/g) ?? [];
       const positioned = src.match(/recordPromptDecision\([^)]*stopOf\(/g) ?? [];
       expect(decisions.length).toBeGreaterThan(0);
-      expect(positioned.length).toBe(decisions.length);
+      const captured = src.match(/recordPromptDecision\(id, "confirmed", stop\)/g) ?? [];
+      if (captured.length) expect(src).toMatch(/const stop = await stopOf\(/);
+      expect(positioned.length + captured.length).toBe(decisions.length);
     }
   });
 

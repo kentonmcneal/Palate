@@ -2,7 +2,7 @@ import React, {
   createContext, forwardRef, useCallback, useContext, useEffect, useMemo, useRef,
 } from "react";
 import {
-  ScrollView, View,
+  AppState, ScrollView, View,
   type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent,
   type ScrollViewProps, type ViewProps,
 } from "react-native";
@@ -124,20 +124,23 @@ export function Impression({
   const done = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastMeasure = useRef(0);
+  const active = useRef(AppState.currentState === "active");
+  const measurement = useRef(0);
   const key = `${surface ?? "unknown"}:${id}`;
 
   const fire = useCallback(() => {
-    if (done.current) return;
+    if (done.current || !active.current || !ctx || !box.current ||
+        visibleFraction(box.current, ctx.viewport.current) < minVisible) return;
     done.current = true;
     const last = seenAt.get(key) ?? 0;
     const now = Date.now();
     if (now - last < SEEN_WINDOW_MS) return;
     seenAt.set(key, now);
     try { onSeen(); } catch { /* an impression must never take the list down */ }
-  }, [key, onSeen]);
+  }, [key, onSeen, ctx, minVisible]);
 
   const check = useCallback(() => {
-    if (done.current || !ctx || !box.current) return;
+    if (done.current || !active.current || !ctx || !box.current) return;
     const frac = visibleFraction(box.current, ctx.viewport.current);
     if (frac >= minVisible) {
       if (!timer.current) timer.current = setTimeout(() => { timer.current = null; fire(); }, dwellMs);
@@ -148,12 +151,19 @@ export function Impression({
   }, [ctx, minVisible, dwellMs, fire]);
 
   const measure = useCallback(() => {
-    if (done.current || !ctx) return;
+    if (done.current || !active.current || !ctx) return;
     const node = ref.current;
-    const inner = (ctx.scroll.current as any)?.getInnerViewNode?.();
+    // Fabric measureLayout requires the native host ref, not a numeric tag.
+    // RN implements this method but omits it from the ScrollView TS interface.
+    const scroll = ctx.scroll.current as (ScrollView & { getInnerViewRef?: () => View | null }) | null;
+    const inner = scroll?.getInnerViewRef?.();
     if (!node || !inner) return;
     lastMeasure.current = Date.now();
-    node.measureLayout(inner, (_x, y, _w, h) => { box.current = { y, h }; check(); }, () => {});
+    const generation = ++measurement.current;
+    node.measureLayout(inner, (_x, y, _w, h) => {
+      if (!active.current || generation !== measurement.current) return;
+      box.current = { y, h }; check();
+    }, () => {});
   }, [ctx, check]);
 
   useEffect(() => {
@@ -163,6 +173,18 @@ export function Impression({
       if (__DEV__) console.warn(`<Impression> for ${key} has no ImpressionScrollView above it`);
       return;
     }
+    const resetVisibility = () => {
+      measurement.current += 1;
+      box.current = null;
+      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    };
+    active.current = AppState.currentState === "active";
+    const appStateSubscription = AppState.addEventListener("change", (state) => {
+      active.current = state === "active";
+      resetVisibility();
+      if (active.current) measure();
+    });
+    measure();
     const unsub = ctx.subscribe(() => {
       if (done.current) return;
       // Our own onLayout only fires when OUR frame changes. A note appearing
@@ -172,7 +194,9 @@ export function Impression({
     });
     return () => {
       unsub();
-      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+      appStateSubscription.remove();
+      active.current = false;
+      resetVisibility();
     };
   }, [ctx, key, measure, check]);
 

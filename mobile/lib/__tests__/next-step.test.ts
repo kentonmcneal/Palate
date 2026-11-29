@@ -37,8 +37,8 @@ describe("nextStep", () => {
       .not.toBe("import_review");
   });
 
-  it("puts background location ahead of everything but that", () => {
-    expect(nextStep(s({ locationAlways: false, visitCount: 0 }))?.key).toBe("location");
+  it("offers immediate value before background location", () => {
+    expect(nextStep(s({ locationAlways: false, visitCount: 0 }))?.key).toBe("log_one");
   });
 
   it("distinguishes 'never granted' from 'granted, but only in-app'", () => {
@@ -73,7 +73,7 @@ describe("nextStep", () => {
   });
 
 
-  it("asks for a manual log only once the automatic routes are exhausted", () => {
+  it("offers a first visit when previous imports produced no retained visits", () => {
     // Hand-entering history is the Beli labour our whole approach exists to
     // avoid. It is the fallback, never the opener.
     expect(nextStep(s({ visitCount: 0, gmailConnected: true, gmailImported: 2 }))?.key).toBe("log_one");
@@ -83,7 +83,7 @@ describe("nextStep", () => {
     // Inviting people to look at nothing is how a social feature dies on its
     // first impression.
     expect(nextStep(s({ friendCount: 0, visitCount: 1 }))?.key).not.toBe("friends");
-    expect(nextStep(s({ friendCount: 0, visitCount: 3 }))?.key).toBe("friends");
+    expect(nextStep(s({ friendCount: 0, visitCount: 3 }))).toBeNull();
   });
 
   it("always offers exactly one step, never a menu", () => {
@@ -145,11 +145,11 @@ describe("the notification step", () => {
     expect(step?.key).toBe("location");
   });
 
-  it("outranks a cold account, because detection is already happening", () => {
+  it("lets a cold account start before requesting notifications", () => {
     const step = nextStep(s({
       notificationsGranted: false, visitCount: 0, gmailConnected: false, friendCount: 0,
     }));
-    expect(step?.key).toBe("notifications");
+    expect(step?.key).toBe("log_one");
   });
 
   it("still finishes half-done email work first", () => {
@@ -161,7 +161,25 @@ describe("the notification step", () => {
 
   it("says why in terms of what the person gets, not the feature name", () => {
     const step = nextStep(s({ notificationsGranted: false }));
-    expect(step?.body).toMatch(/confirm the whole day/i);
+    expect(step?.body).toMatch(/choose which visits to confirm/i);
+    expect(step?.body).not.toMatch(/spotted where you ate/i);
     expect(step?.body).not.toMatch(/push|permission/i);
+  });
+});
+
+ describe("first-use value without setup", () => {
+  it("offers a real visit route across all location and notification states", () => {
+    for (const locationAlways of [false, true]) {
+      for (const notificationsGranted of [false, true]) {
+        const step = nextStep(s({ visitCount: 0, friendCount: 0, locationAlways, notificationsGranted }));
+        expect(step?.key).toBe("log_one");
+        expect(step?.route).toBe("/(tabs)/add");
+      }
+    }
+  });
+  it("does not hold returning solo users in activation", () => {
+    for (const visitCount of [1, 3, 10, 100]) {
+      expect(nextStep(s({ visitCount, friendCount: 0 }))).toBeNull();
+    }
   });
 });

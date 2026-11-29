@@ -211,7 +211,7 @@ export function RecommendationsCard({
       }
       // Reset on every load — once you log your 5th visit the badge
       // should disappear next render, not stay sticky from a prior load.
-      setEarlyEstimate(vector ? vector.visitCount < 5 : false);
+      setEarlyEstimate(!vector || vector.visitCount < 5);
 
       // CANONICAL PATH — single source of truth. Same scorer Discover and
       // Map use, so the % match shown on Home for a given restaurant is
@@ -462,7 +462,7 @@ export function RecommendationsCard({
           caveat is kept: that one says something the question does not. */}
       {earlyEstimate && (
         <Text style={styles.eyebrow} maxFontSizeMultiplier={FONT_CAP.eyebrow}>
-          A FIRST READ ON YOUR PALATE
+          EARLY PICKS · STILL LEARNING YOUR TASTE
         </Text>
       )}
       {typeof mood === "string" && (
@@ -662,6 +662,8 @@ function RecRow({ rec, photo, rank, requestId, mood, onHide }: {
           </Text>
         </View>
 
+        {!!rec.reason && <Text style={styles.reason}>{rec.reason}</Text>}
+
         <View style={[styles.actionRow, stack && styles.actionRowStacked]}>
           <Pressable
             onPress={(e) => { e.stopPropagation(); openApple(); }}
@@ -799,7 +801,7 @@ const styles = StyleSheet.create({
 
   saveBtn: {
     paddingHorizontal: 14, height: 32, borderRadius: 16,
-    backgroundColor: colors.red,
+    backgroundColor: colors.primaryFill,
     alignItems: "center", justifyContent: "center",
   },
   saveBtnDone: {

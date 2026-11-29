@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { View, StyleSheet, Alert, FlatList, Pressable } from "react-native";
 import { Text } from "../components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,6 +7,8 @@ import { Button, Spacer } from "../components/Button";
 import { colors, spacing, type } from "../theme";
 import { saveVisit, recordPromptDecision, rewardCopy } from "../lib/visits";
 import { track } from "../lib/analytics";
+import { confirmationTime } from "../lib/confirmation-time";
+import { accountWriteSession, assertAccountWriteSession } from "../lib/account-write";
 import { removeFromInbox , stopOf } from "../lib/passive-confirm";
 import { openInAppleMaps, openInGoogleMaps } from "../lib/maps";
 import { FirstVisitCelebration } from "../components/FirstVisitCelebration";
@@ -15,6 +17,7 @@ import type { Restaurant } from "../lib/places";
 
 export default function ConfirmVisit() {
   const router = useRouter();
+  const owner = useRef(accountWriteSession()).current;
   const params = useLocalSearchParams<{
     place_id: string;
     name: string;
@@ -47,15 +50,17 @@ export default function ConfirmVisit() {
 
   // Clear the source inbox entry (if this confirmation came from one) and log
   // the passive-capture funnel event.
-  async function clearInboxIfNeeded() {
+  async function clearInboxIfNeeded(outcome: "confirmed" | "dismissed" = "confirmed") {
     if (params.inbox_id) {
       await removeFromInbox(params.inbox_id as string).catch(() => {});
-      void track("inbox_confirmed", { place_id: params.place_id, ...detectionProps });
+      void track(outcome === "confirmed" ? "inbox_confirmed" : "inbox_dismissed", { place_id: params.place_id, inbox_id: params.inbox_id, outcome_version: 2, ...detectionProps });
     }
   }
 
   const [showAlts, setShowAlts] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Synchronous guard: state alone cannot stop two taps before a rerender.
+  const saveStarted = useRef(false);
   const [burst, setBurst] = useState(0);
   const [celebration, setCelebration] = useState<{
     name: string;
@@ -75,9 +80,17 @@ export default function ConfirmVisit() {
   }, [params.alternates]);
 
   async function handleYes() {
+    if (saveStarted.current) return;
+    saveStarted.current = true;
+    let persisted = false;
     setBusy(true);
     try {
-      const result = await saveVisit({ googlePlaceId: params.place_id as string, source: "auto" });
+      const visitedAt = params.inbox_id
+        ? await confirmationTime(params.inbox_id, params.place_id, params.place_id, owner)
+        : undefined; // Existing foreground proximity flow has no stored encounter.
+      assertAccountWriteSession(owner);
+      const result = await saveVisit({ googlePlaceId: params.place_id as string, source: "auto", visitedAt });
+      persisted = true;
       await recordPromptDecision(params.place_id as string, "confirmed", await stopOf({ inboxId: params.inbox_id }));
       void track("confirm_yes", { place_id: params.place_id, ...detectionProps });
       await clearInboxIfNeeded();
@@ -103,35 +116,48 @@ export default function ConfirmVisit() {
         }, 1100);
       }
     } catch (e: any) {
-      Alert.alert("Couldn't save", e.message ?? "Try again");
+      if (!persisted) saveStarted.current = false;
+      Alert.alert(persisted ? "Visit saved" : "Couldn't save", persisted ? "Your visit was saved, but we couldn’t finish updating this screen. You can close it safely." : (e.message ?? "Try again"));
     } finally {
       setBusy(false);
     }
   }
 
   async function handleNotNow() {
+    if (saveStarted.current) return;
     await recordPromptDecision(params.place_id as string, "dismissed", await stopOf({ inboxId: params.inbox_id }));
-    void track("confirm_no", { place_id: params.place_id, ...detectionProps });
-    await clearInboxIfNeeded();
+    void track("confirm_no", { place_id: params.place_id, inbox_id: params.inbox_id, outcome_version: 2, ...detectionProps });
+    await clearInboxIfNeeded("dismissed");
     router.back();
   }
 
   async function handleSkipToday() {
+    if (saveStarted.current) return;
     await recordPromptDecision(params.place_id as string, "skip_today", await stopOf({ inboxId: params.inbox_id }));
     router.back();
   }
 
   async function handleWrong() {
+    if (saveStarted.current) return;
     await recordPromptDecision(params.place_id as string, "wrong_place", await stopOf({ inboxId: params.inbox_id }));
-    void track("confirm_corrected", { place_id: params.place_id, ...detectionProps });
+    void track("confirm_correction_started", { place_id: params.place_id, inbox_id: params.inbox_id, outcome_version: 2, ...detectionProps });
     setShowAlts(true);
   }
 
   async function pickAlternate(p: Restaurant) {
+    if (saveStarted.current) return;
+    saveStarted.current = true;
+    let persisted = false;
     setBusy(true);
     try {
-      const result = await saveVisit({ googlePlaceId: p.google_place_id, source: "auto" });
+      const visitedAt = params.inbox_id
+        ? await confirmationTime(params.inbox_id, params.place_id, p.google_place_id, owner)
+        : undefined; // Preserve the active foreground proximity flow.
+      assertAccountWriteSession(owner);
+      const result = await saveVisit({ googlePlaceId: p.google_place_id, source: "auto", visitedAt });
+      persisted = true;
       await recordPromptDecision(p.google_place_id, "confirmed", await stopOf({ inboxId: params.inbox_id }));
+      void track("confirm_corrected", { place_id: params.place_id, corrected_place_id: p.google_place_id, visit_id: result.id, inbox_id: params.inbox_id, outcome_version: 2, ...detectionProps });
       await clearInboxIfNeeded();
       if (result.isFirstVisit) {
         setCelebration({
@@ -154,7 +180,8 @@ export default function ConfirmVisit() {
         }, 1100);
       }
     } catch (e: any) {
-      Alert.alert("Couldn't save", e.message ?? "Try again");
+      if (!persisted) saveStarted.current = false;
+      Alert.alert(persisted ? "Visit saved" : "Couldn't save", persisted ? "Your visit was saved, but we couldn’t finish updating this screen. You can close it safely." : (e.message ?? "Try again"));
     } finally {
       setBusy(false);
     }
@@ -171,7 +198,7 @@ export default function ConfirmVisit() {
             data={alternates}
             keyExtractor={(it) => it.google_place_id}
             renderItem={({ item }) => (
-              <Pressable onPress={() => pickAlternate(item)} style={styles.altRow}>
+              <Pressable disabled={busy} accessibilityRole="button" accessibilityLabel={`Log visit at ${item.name}`} accessibilityState={{ disabled: busy, busy }} onPress={() => pickAlternate(item)} style={styles.altRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={type.subtitle}>{item.name}</Text>
                   {item.address && <Text style={type.small}>{item.address}</Text>}
@@ -183,7 +210,7 @@ export default function ConfirmVisit() {
             ListEmptyComponent={<Text style={[type.body, { color: colors.mute }]}>No other nearby spots found.</Text>}
           />
           <Spacer />
-          <Button title="Cancel" variant="ghost" onPress={() => router.back()} />
+          <Button title="Cancel" variant="ghost" disabled={busy} onPress={() => { if (!busy) router.back(); }} />
         </View>
       </SafeAreaView>
     );
@@ -211,7 +238,7 @@ export default function ConfirmVisit() {
           <>
             <Spacer size={8} />
             {/* "…or just nearby?" asked a two-way question with one button. */}
-            <Button title="Just nearby" variant="ghost" onPress={handleNotNow} />
+            <Button title="Just nearby" variant="ghost" disabled={busy} onPress={handleNotNow} />
           </>
         )}
         <Spacer />
@@ -224,7 +251,7 @@ export default function ConfirmVisit() {
           </Pressable>
         </View>
         <Spacer />
-        <Button title="Not here" variant="ghost" onPress={handleNotNow} />
+        <Button title="Not here" variant="ghost" disabled={busy} onPress={handleNotNow} />
         <Spacer size={8} />
         {/* Both answers are data. Someone who only ever taps Yes, or only ever
             closes the prompt, teaches the scorer nothing about its misses. */}
@@ -232,9 +259,9 @@ export default function ConfirmVisit() {
           Yes or no, your answer makes Palate more accurate.
         </Text>
         <Spacer />
-        <Button title="Wrong restaurant" variant="ghost" onPress={handleWrong} />
+        <Button title="Wrong restaurant" variant="ghost" disabled={busy} onPress={handleWrong} />
         <Spacer />
-        <Button title="Don't ask again today for this place" variant="ghost" onPress={handleSkipToday} />
+        <Button title="Don't ask again today for this place" variant="ghost" disabled={busy} onPress={handleSkipToday} />
       </View>
       <FirstVisitCelebration
         visible={!!celebration}

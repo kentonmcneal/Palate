@@ -31,13 +31,14 @@ export function explainCompatibility(
 ): string[] {
   const out: string[] = [];
 
-  // 1. Item ↔ cuisine cross-learning (most personal signal we have)
+  // 1. Explicit cuisine feedback combines visit and dish ratings.
+  // It cannot establish a count of distinct dishes or meals.
   if (r.cuisine_type) {
     const c = g.itemSentimentByCuisine.get(r.cuisine_type);
     if (c && c.loved >= 2) {
-      out.push(`You've loved ${c.loved} ${humanize(r.cuisine_type)} dishes.`);
+      out.push(`You've given positive feedback on ${humanize(r.cuisine_type)} food.`);
     } else if (c && c.not_for_me >= 2 && c.loved === 0) {
-      out.push(`Note: a few ${humanize(r.cuisine_type)} dishes weren't for you.`);
+      out.push(`You've given negative feedback on ${humanize(r.cuisine_type)} food.`);
     }
   }
 
@@ -55,7 +56,7 @@ export function explainCompatibility(
     if (share >= 0.25) {
       out.push(`Matches your ${humanize(r.cuisine_subregion)} pattern.`);
     } else if (share >= 0.1) {
-      out.push(`Aligned with your ${humanize(r.cuisine_subregion)} preferences.`);
+      out.push(`Shares ${humanize(r.cuisine_subregion)} cuisine with your profile.`);
     }
   } else if (parts.taste.matched && r.cuisine_region) {
     out.push(`In your usual ${humanize(r.cuisine_region)} lane.`);
@@ -77,22 +78,15 @@ export function explainCompatibility(
 
   // 6. Stretch framing — only when novelty is high AND the user actually explores
   if (out.length === 0 && parts.novelty.s >= 0.7 && g.explorationRate >= 0.5) {
-    out.push("A stretch from your usual pattern, but still within your flavor profile.");
+    out.push("An option outside your usual pattern.");
   }
 
-  // 7. Last-resort — never empty, never vague, never a bare category.
+  // 7. A fallback must not invent proximity, familiarity, or personal taste.
+  // Quality.matched requires a strong rating backed by sufficient reviews.
   if (out.length === 0) {
-    if (g.totalVisits === 0) {
-      // Was: "A solid baseline pick — log a few visits and we'll get more
-      // specific." A recommendation that apologizes for itself reads as a
-      // model hedging, which is exactly the "looks AI-made" complaint. Say
-      // the one true concrete thing instead, or say nothing.
-      out.push("Well reviewed nearby.");
-    } else if (parts.quality.matched) {
-      out.push("A familiar pick with strong reviews.");
-    } else {
-      out.push("Similar to places you usually like.");
-    }
+    out.push(parts.quality.matched
+      ? "Strong reviews. Your personal fit is still an estimate."
+      : "Your personal fit with this place is still an estimate.");
   }
 
   return out.slice(0, 3);
@@ -115,9 +109,7 @@ export function explainRightNow(opts: {
   isStretch?: boolean;
 }): RightNowExplanation {
   const primary = opts.compat.reasons[0]
-    ?? (opts.isStretch
-      ? "A stretch from your usual pattern, but still within your flavor profile."
-      : "Close and highly compatible right now.");
+    ?? "Your personal fit with this place is still an estimate.";
 
   const parts: string[] = [];
   if (opts.distanceKm != null) parts.push(formatDistanceShort(opts.distanceKm));
