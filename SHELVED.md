@@ -6,9 +6,11 @@ still costs money.
 
 ## State of the repo when shelved
 
-- Checked-out branch: `codex/handoff-priorities` at `887b437`. It has **no
-  upstream** (never pushed) and **35 uncommitted files** (25 modified, 10
-  untracked), mostly under `mobile/`. This work exists only on this Mac.
+- Checked-out branch: `codex/handoff-priorities`, pushed to GitHub and
+  tracking `origin/codex/handoff-priorities`. Its last real commit is
+  `887b437`; on top of that sits one `wip:` snapshot commit holding the 35
+  files that were uncommitted at shelving time (mostly under `mobile/`).
+  That snapshot was **not type-checked, tested, built or deployed**.
 - `main` is 5 commits behind `origin/main`.
 - Other local branches: `sdk-upgrade`, `claude/surface-attempts`,
   `codex/aesthetic-release-20261009` (the last two live in worktrees outside
